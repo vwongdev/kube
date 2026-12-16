@@ -103,7 +103,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
 
 #### Prerequisites
 - Linux machine on the tailnet with `sudo`
-- Domain on Cloudflare
+- Domain on Cloudflare, with R2 enabled on the account
 - Cloudflare user API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
 - Tailscale OAuth client with auth keys write for `tag:ci`
 - Tailscale API access token, used once by the bootstrap
@@ -119,7 +119,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
        k3s_version: v1.37.3+k3s1
        api_server: desktop.tailnet-name.ts.net
    ```
-2. Create the Terraform state bucket and add the tailnet tags and grants. Only needed once:
+2. Add the tailnet tags and grants. Only needed once; the workflow creates the Terraform state bucket on its first run:
    ```sh
    providers/scripts/bootstrap.sh k3s.prod
    ```
