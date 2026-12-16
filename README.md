@@ -97,3 +97,55 @@ Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
    ```sh
    providers/scripts/name-servers.sh gcp.prod
    ```
+
+### k3s (Self-Hosted)
+k3s runs on a Linux machine on the tailnet and is published through a Cloudflare Tunnel, so no port is forwarded from the internet.
+
+#### Prerequisites
+- Linux machine on the tailnet with `sudo`
+- Domain on Cloudflare
+- Cloudflare user API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
+- Tailscale OAuth client with auth keys write for `tag:ci`
+- Tailscale API access token, used once by the bootstrap
+
+#### Setup
+1. Add an entry to [`providers/config.yaml`](providers/config.yaml). `api_server` is the machine's tailnet name:
+   ```yaml
+   k3s:
+     prod:
+       account_id: "cloudflare-account-id"
+       domain: example.com
+       state_bucket: tf-state-bucket
+       k3s_version: v1.37.3+k3s1
+       api_server: desktop.tailnet-name.ts.net
+   ```
+2. Create the Terraform state bucket and add the tailnet tags and grants. Only needed once:
+   ```sh
+   providers/scripts/bootstrap.sh k3s.prod
+   ```
+3. Tag the machine as a server, which lets it manage other nodes over Tailscale SSH:
+   ```sh
+   sudo tailscale up --ssh --advertise-tags=tag:k3s,tag:k3s-server
+   ```
+4. Copy [`providers/k3s/secret-store.example.yaml`](providers/k3s/secret-store.example.yaml) to `providers/k3s/secret-store.yaml`, fill in the values, then set the GitHub environment secrets:
+   ```sh
+   providers/scripts/set-github-env.sh k3s.prod
+   ```
+5. Install k3s and run the workflow:
+   ```sh
+   make -f providers/k3s/Makefile k3s-create
+   ```
+
+Uninstall k3s and remove the Cloudflare resources with `make -f providers/k3s/Makefile k3s-destroy`.
+
+#### Adding Nodes
+1. On the node, adding `tag:k3s-server` to the tags for a control plane node:
+   ```sh
+   sudo tailscale up --ssh --advertise-tags=tag:k3s
+   ```
+2. From the first machine, with `ROLE=server` to add a control plane node:
+   ```sh
+   make -f providers/k3s/Makefile k3s-join NODE=tailnet-name
+   ```
+
+Remove a node with `make -f providers/k3s/Makefile k3s-leave NODE=tailnet-name`.
