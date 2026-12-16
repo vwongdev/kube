@@ -1,0 +1,7 @@
+# k3s server configuration; k3s-create adds the machine's tailnet address and the API server name
+cluster-init: true
+disable:
+  - traefik
+flannel-iface: tailscale0
+token-file: /etc/rancher/k3s/server-token
+agent-token-file: /etc/rancher/k3s/agent-token
