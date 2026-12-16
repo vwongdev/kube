@@ -8,6 +8,7 @@ k3s runs on a self-hosted Linux machine on the tailnet, published through a Clou
 providers/k3s/
 ├── Makefile                    # Cluster and node lifecycle
 ├── k3s.yaml                    # Committed k3s server configuration
+├── k3s-block-pod-ssh.service   # Drops pod traffic to tailnet SSH on each node
 ├── main.tf                     # Cloudflare tunnel, its ingress and the wildcard DNS record
 ├── variables.tf / outputs.tf   # Inputs (account ID, domain) and the sensitive tunnel token
 ├── secret-store.example.yaml   # Template for the gitignored secret-store.yaml
@@ -40,6 +41,7 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 - Creates the R2 state bucket through `wrangler login`
 - Adds `tag:ci`, `tag:k3s` and `tag:k3s-server` to the tailnet policy file, with grants for CI and admins to reach the API (TCP 6443), for nodes to reach each other (TCP 6443, 10250, 2379–2380; UDP 8472), and Tailscale SSH (TCP 22) as root to `tag:k3s` from admins, who re-authenticate through `check`, and `tag:k3s-server` only, so a worker or its pods cannot reach a server as root; the JSON round trip drops the policy file's comments
 - Server nodes carry both `tag:k3s` and `tag:k3s-server`; `k3s-join` and `k3s-leave` run from a server
+- Pod traffic to the tailnet leaves with its node's address, so `k3s-create` and `k3s-join` install `k3s-block-pod-ssh.service`, which drops pod traffic to TCP 22 on tailnet addresses; otherwise a pod on a server could SSH as root to every node. This stops a compromised app container, not anyone who can deploy to the cluster: `hostNetwork` pods and Services with tailnet endpoints get past it
 
 ## Makefile Targets
 
