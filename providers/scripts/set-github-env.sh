@@ -8,6 +8,10 @@ aws) ;;
 gcp)
     gh variable set GCP_ADMIN_EMAIL --env "$ENVIRONMENT"
     ;;
+k3s)
+    # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
+    gh secret set CLOUDFLARE_API_TOKEN --env "$ENVIRONMENT"
+    ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
     exit 1
