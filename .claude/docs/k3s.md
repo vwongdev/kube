@@ -1,0 +1,68 @@
+# k3s Management
+
+k3s runs on a self-hosted Linux machine on the tailnet, published through a Cloudflare Tunnel. Other tailnet machines can join as nodes.
+
+## Structure
+
+```
+providers/k3s/
+├── Makefile                    # Cluster and node lifecycle
+├── k3s.yaml                    # Committed k3s server configuration
+├── main.tf                     # Cloudflare tunnel, its ingress and the wildcard DNS record
+├── variables.tf / outputs.tf   # Inputs (account ID, domain) and the sensitive tunnel token
+├── secret-store.example.yaml   # Template for the gitignored secret-store.yaml
+└── scripts/
+    ├── join-node.sh            # Joins a tailnet machine over Tailscale SSH
+    └── r2-env.sh               # Derives R2 credentials for the Terraform backend
+```
+
+## Request Path
+
+`*.<domain>` → Cloudflare (TLS) → tunnel → `cloudflared` → Envoy Service `envoy-shared` → app by hostname.
+
+- The `EnvoyProxy` in `core/providers/k3s/gateway.yaml` fixes the Envoy Service name the tunnel ingress in `main.tf` targets
+- The Envoy Service is `ClusterIP`, so Envoy is reachable only through the tunnel and not on node addresses; Traefik is disabled
+- The workflow writes the `tunnel-token` Secret in the `cloudflared` namespace from the Terraform output
+
+## Cluster Configuration
+
+- Embedded etcd (`cluster-init`), flannel on `tailscale0`
+- `k3s-create` adds `node-ip` (the machine's tailnet IP) and `tls-san` (`api_server` from `providers/config.yaml`)
+- Server and agent join tokens are generated once into the gitignored `providers/k3s/tokens/`
+
+## Terraform Backend
+
+State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLOUDFLARE_API_TOKEN`: the token's ID is the access key ID and the SHA-256 of its value is the secret. This needs a user API token, since it reads the ID from `/user/tokens/verify`.
+
+## Bootstrap
+
+`providers/scripts/bootstrap.sh k3s.prod` runs once:
+- Creates the R2 state bucket through `wrangler login`
+- Adds `tag:ci`, `tag:k3s` and `tag:k3s-server` to the tailnet policy file, with grants for CI and admins to reach the API (TCP 6443), for nodes to reach each other (TCP 6443, 10250, 2379–2380; UDP 8472), and Tailscale SSH (TCP 22) as root to `tag:k3s` from admins, who re-authenticate through `check`, and `tag:k3s-server` only, so a worker or its pods cannot reach a server as root; the JSON round trip drops the policy file's comments
+- Server nodes carry both `tag:k3s` and `tag:k3s-server`; `k3s-join` and `k3s-leave` run from a server
+
+## Makefile Targets
+
+- `k3s-create` - Installs k3s on the local machine, pushes the kubeconfig to the `K3S_KUBECONFIG` secret, then runs the workflow
+- `k3s-destroy` - Uninstalls k3s, then runs the workflow with `destroy=true`
+- `k3s-join NODE=<tailnet name> [ROLE=server]` - Installs k3s on a `tag:k3s` machine over Tailscale SSH and waits for it to be Ready
+- `k3s-leave NODE=<tailnet name>` - Drains the node, uninstalls k3s on it, then deletes it
+
+## Workflow
+
+`.github/workflows/k3s.yaml` runs on pushes to `main` and on demand:
+1. Applies Terraform (or destroys it with `destroy=true`, skipping the rest)
+2. Joins the tailnet as `tag:ci` with the Tailscale OAuth client and reaches the API at `api_server`
+3. Writes the tunnel token Secret, installs ArgoCD and applies `bootstrap/overlays/k3s-prod`
+4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist
+
+k3s version or configuration changes need `k3s-create` again; secret store changes need `set-github-env.sh k3s.prod`.
+
+## Secrets
+
+GitHub environment secrets, set by `providers/scripts/set-github-env.sh k3s.prod` unless noted:
+- `CLOUDFLARE_API_TOKEN` - Terraform provider and R2 backend
+- `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` - Tailscale OAuth client for `tag:ci`
+- `K3S_SECRET_STORE` - Contents of the gitignored `providers/k3s/secret-store.yaml`
+- `K3S_KUBECONFIG` - Cluster admin kubeconfig, pushed by `k3s-create`
+- `GH_TOKEN` - Shared with AWS and GCP

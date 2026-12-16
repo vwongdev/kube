@@ -52,7 +52,7 @@ bootstrap/
 - `load-balancer-controller.yaml` - AWS Load Balancer Controller (Helm chart)
 - `external-dns-controller.yaml` - External DNS Controller (Helm chart)
 - `gateway-api-crds.yaml` - Gateway API standard CRDs on AWS (`prune: false` so CRDs are never deleted)
-- `envoy-gateway.yaml` - Envoy Gateway on k3d (Helm chart, also installs the Gateway API CRDs)
+- `envoy-gateway.yaml` - Envoy Gateway on k3d and k3s (Helm chart, also installs the Gateway API CRDs)
 
 ## Configuration
 
@@ -74,6 +74,7 @@ Overlays customize ArgoCD Applications per environment:
 - **aws-prod**: Points to `apps/*/overlays/aws-prod` and `core/overlays/aws-prod`
 - **gcp-prod**: Points to `apps/*/overlays/gcp-prod` and `core/overlays/gcp-prod`
 - **k3d-dev**: Points to `apps/*/overlays/k3d-dev` and `core/overlays/k3d-dev`
+- **k3s-prod**: Points to `apps/*/overlays/k3s-prod` and `core/overlays/k3s-prod`
 
 ## Usage
 
