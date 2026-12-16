@@ -31,6 +31,7 @@ Scope indicates the area of the codebase affected. Multiple scopes can be used w
 - **gcp** - Google Cloud provider/infrastructure (Terraform, GKE, Artifact Registry, Cloud DNS)
 - **app** - Application manifests
 - **k3d** - k3d local development environment
+- **k3s** - Self-hosted k3s cluster and its Cloudflare infrastructure
 - **argocd** - ArgoCD application or configuration changes
 - **cnpg** - CloudNativePG operator
 - **global** - Repository-wide changes
