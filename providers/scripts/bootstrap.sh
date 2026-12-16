@@ -44,6 +44,16 @@ gcp)
         --local-source providers/gcp/bootstrap \
         --input-values "project=$PROJECT,region=$(config region),org_name=$ORG_NAME,org_id=$ORG_ID,repo_name=$REPO_NAME,repo_id=$REPO_ID"
     ;;
+k3s)
+    export CLOUDFLARE_ACCOUNT_ID
+    CLOUDFLARE_ACCOUNT_ID=$(config account_id)
+    BUCKET=$(config state_bucket)
+
+    wrangler login
+    if ! wrangler r2 bucket info "$BUCKET" >/dev/null 2>&1; then
+        wrangler r2 bucket create "$BUCKET"
+    fi
+    ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
     exit 1
