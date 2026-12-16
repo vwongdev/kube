@@ -25,6 +25,13 @@ gcp)
         -var="admin_email=${GCP_ADMIN_EMAIL:?GCP_ADMIN_EMAIL must be set}" \
         "$@"
     ;;
+k3s)
+    source providers/k3s/scripts/r2-env.sh
+    terraform -chdir=providers/k3s "$COMMAND" \
+        -var="account_id=$(config account_id)" \
+        -var="domain=$(config domain)" \
+        "$@"
+    ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
     exit 1
