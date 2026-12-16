@@ -1,0 +1,35 @@
+name: Deploy to k3s
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      destroy:
+        description: Destroy the Cloudflare resources, after the cluster is uninstalled
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-to-k3s:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        environment: [ prod ]
+    environment: ${{ matrix.environment }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: providers/scripts/terraform-init.sh k3s.${{ matrix.environment }}
+      - if: ${{ !inputs.destroy }}
+        run: providers/scripts/terraform.sh k3s.${{ matrix.environment }} apply -auto-approve
+      - if: ${{ inputs.destroy }}
+        run: providers/scripts/terraform.sh k3s.${{ matrix.environment }} destroy -auto-approve
