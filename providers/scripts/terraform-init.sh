@@ -16,6 +16,12 @@ gcp)
         -backend-config="bucket=tf-state-bucket-$(config project)" \
         -backend-config="prefix=$ENVIRONMENT"
     ;;
+k3s)
+    source providers/k3s/scripts/r2-env.sh
+    terraform -chdir=providers/k3s init -reconfigure \
+        -backend-config="bucket=$(config state_bucket)" \
+        -backend-config="key=$ENVIRONMENT/terraform.tfstate"
+    ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
     exit 1
