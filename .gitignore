@@ -24,3 +24,6 @@ providers/k3d/secret-store.yaml
 
 # Local k3s secret store holding real credentials
 providers/k3s/secret-store.yaml
+
+# k3s join tokens
+providers/k3s/tokens/
