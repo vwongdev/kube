@@ -62,8 +62,17 @@ k3s)
             def ensure($items): reduce $items[] as $item (. // []; if any(.[]; . == $item) then . else . + [$item] end);
             .tagOwners["tag:ci"] //= ["autogroup:admin"]
             | .tagOwners["tag:k3s"] //= ["autogroup:admin"]
+            | .tagOwners["tag:k3s-server"] //= ["autogroup:admin"]
             | .grants |= ensure([
-                {src: ["tag:ci", "autogroup:admin"], dst: ["tag:k3s"], ip: ["tcp:6443"]}
+                {src: ["tag:ci", "autogroup:admin"], dst: ["tag:k3s"], ip: ["tcp:6443"]},
+                {src: ["tag:k3s"], dst: ["tag:k3s"], ip: ["tcp:6443", "tcp:10250", "udp:8472", "tcp:2379-2380"]},
+                {src: ["autogroup:admin", "tag:k3s-server"], dst: ["tag:k3s"], ip: ["tcp:22"]}
+            ])
+            # Only servers join and remove nodes, so workers and their pods cannot reach a server as root;
+            # admins re-authenticate periodically, which tagged servers cannot do
+            | .ssh |= ensure([
+                {action: "check", src: ["autogroup:admin"], dst: ["tag:k3s"], users: ["root"]},
+                {action: "accept", src: ["tag:k3s-server"], dst: ["tag:k3s"], users: ["root"]}
             ])
         ' |
         curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Content-Type: application/json' \
