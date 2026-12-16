@@ -26,6 +26,7 @@
               gh
               wrangler
               yq-go
+              jq
               kubectl
               kustomize
               docker-client

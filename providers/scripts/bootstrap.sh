@@ -53,6 +53,21 @@ k3s)
     if ! wrangler r2 bucket info "$BUCKET" >/dev/null 2>&1; then
         wrangler r2 bucket create "$BUCKET"
     fi
+
+    # Adds the tags and grants the cluster needs to the tailnet policy file; the JSON round trip drops its comments
+    read -rsp 'Tailscale API access token: ' TS_API_KEY && echo
+    TS_POLICY_URL=https://api.tailscale.com/api/v2/tailnet/-/acl
+    curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Accept: application/json' "$TS_POLICY_URL" |
+        jq '
+            def ensure($items): reduce $items[] as $item (. // []; if any(.[]; . == $item) then . else . + [$item] end);
+            .tagOwners["tag:ci"] //= ["autogroup:admin"]
+            | .tagOwners["tag:k3s"] //= ["autogroup:admin"]
+            | .grants |= ensure([
+                {src: ["tag:ci", "autogroup:admin"], dst: ["tag:k3s"], ip: ["tcp:6443"]}
+            ])
+        ' |
+        curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Content-Type: application/json' \
+            --data-binary @- "$TS_POLICY_URL" >/dev/null
     ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
