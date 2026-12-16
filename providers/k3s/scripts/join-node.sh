@@ -25,6 +25,10 @@ esac
 {
     echo 'set -e'
     echo 'mkdir -p /etc/rancher/k3s'
+    echo "cat >/etc/systemd/system/k3s-block-pod-ssh.service <<'EOF'"
+    cat providers/k3s/k3s-block-pod-ssh.service
+    echo 'EOF'
+    echo 'systemctl enable --now k3s-block-pod-ssh.service'
     for token in "${TOKENS[@]}"; do
         echo "printf %s $(cat "providers/k3s/tokens/$token") >/etc/rancher/k3s/$token-token"
         echo "chmod 600 /etc/rancher/k3s/$token-token"
