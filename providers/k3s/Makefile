@@ -1,4 +1,5 @@
 TARGET ?= k3s.prod
+ROLE ?= agent
 ENVIRONMENT := $(word 2,$(subst ., ,$(TARGET)))
 DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 TOKENS := $(DIR)tokens
@@ -23,6 +24,19 @@ k3s-create: $(TOKENS)/server $(TOKENS)/agent
 k3s-destroy:
 	@if [ -x /usr/local/bin/k3s-uninstall.sh ]; then sudo /usr/local/bin/k3s-uninstall.sh; fi
 	@gh workflow run k3s.yaml -f destroy=true
+
+# Join a tailnet machine tagged tag:k3s to the cluster: make k3s-join NODE=<tailnet name> [ROLE=server]
+k3s-join:
+	@test -n "$(NODE)" || { echo "Usage: make k3s-join NODE=<tailnet name> [ROLE=server]" >&2; exit 1; }
+	@$(DIR)scripts/join-node.sh $(NODE) $(ROLE)
+
+# Drain and remove a node, then uninstall k3s on it before it can register again
+k3s-leave:
+	@test -n "$(NODE)" || { echo "Usage: make k3s-leave NODE=<tailnet name>" >&2; exit 1; }
+	@sudo k3s kubectl drain $(NODE) --ignore-daemonsets --delete-emptydir-data --timeout=300s
+	@tailscale ssh root@$(NODE) 'for script in k3s-agent-uninstall.sh k3s-uninstall.sh; do \
+		if [ -x /usr/local/bin/$$script ]; then /usr/local/bin/$$script; fi; done'
+	@sudo k3s kubectl delete node $(NODE)
 
 # Join tokens are generated once and kept out of git, so rebuilds and new nodes reuse them
 $(TOKENS)/%:
