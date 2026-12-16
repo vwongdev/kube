@@ -18,6 +18,14 @@ gcp)
     ;;
 k3s)
     source providers/k3s/scripts/r2-env.sh
+    BUCKET=$(config state_bucket)
+    R2_BUCKETS_URL="https://api.cloudflare.com/client/v4/accounts/$(config account_id)/r2/buckets"
+    # Creates the state bucket on the first run, so a new account needs no separate bootstrap for it
+    if ! curl --silent --fail --output /dev/null --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+        "$R2_BUCKETS_URL/$BUCKET"; then
+        curl --silent --fail-with-body --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            --header 'Content-Type: application/json' --data "{\"name\": \"$BUCKET\"}" "$R2_BUCKETS_URL"
+    fi
     terraform -chdir=providers/k3s init -reconfigure \
         -backend-config="bucket=$(config state_bucket)" \
         -backend-config="key=$ENVIRONMENT/terraform.tfstate"

@@ -24,7 +24,6 @@
               terraform
               dnsutils # dig, used by the Google Cloud DNS module
               gh
-              wrangler
               yq-go
               jq
               kubectl
