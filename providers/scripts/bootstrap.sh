@@ -45,15 +45,6 @@ gcp)
         --input-values "project=$PROJECT,region=$(config region),org_name=$ORG_NAME,org_id=$ORG_ID,repo_name=$REPO_NAME,repo_id=$REPO_ID"
     ;;
 k3s)
-    export CLOUDFLARE_ACCOUNT_ID
-    CLOUDFLARE_ACCOUNT_ID=$(config account_id)
-    BUCKET=$(config state_bucket)
-
-    wrangler login
-    if ! wrangler r2 bucket info "$BUCKET" >/dev/null 2>&1; then
-        wrangler r2 bucket create "$BUCKET"
-    fi
-
     # Adds the tags and grants the cluster needs to the tailnet policy file; the JSON round trip drops its comments
     read -rsp 'Tailscale API access token: ' TS_API_KEY && echo
     TS_POLICY_URL=https://api.tailscale.com/api/v2/tailnet/-/acl
