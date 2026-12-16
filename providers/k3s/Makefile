@@ -1,0 +1,30 @@
+TARGET ?= k3s.prod
+ENVIRONMENT := $(word 2,$(subst ., ,$(TARGET)))
+DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+TOKENS := $(DIR)tokens
+config = $(shell yq -e '.$(TARGET).$(1)' $(DIR)../config.yaml)
+
+.DEFAULT_GOAL := k3s-create
+
+# Install k3s on this machine, push its kubeconfig to GitHub, then deploy Terraform and ArgoCD through the workflow
+k3s-create: $(TOKENS)/server $(TOKENS)/agent
+	@sudo install -D -m 600 $(TOKENS)/server /etc/rancher/k3s/server-token
+	@sudo install -D -m 600 $(TOKENS)/agent /etc/rancher/k3s/agent-token
+	@{ cat $(DIR)k3s.yaml; \
+		echo "node-ip: $$(tailscale ip -4)"; \
+		echo "tls-san: [$(call config,api_server)]"; \
+	} | sudo tee /etc/rancher/k3s/config.yaml >/dev/null
+	@curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=$(call config,k3s_version) sh -
+	@sudo sed 's|https://127.0.0.1:6443|https://$(call config,api_server):6443|' /etc/rancher/k3s/k3s.yaml \
+		| gh secret set K3S_KUBECONFIG --env $(ENVIRONMENT)
+	@gh workflow run k3s.yaml
+
+# Uninstall k3s, then remove the Cloudflare resources through the workflow
+k3s-destroy:
+	@if [ -x /usr/local/bin/k3s-uninstall.sh ]; then sudo /usr/local/bin/k3s-uninstall.sh; fi
+	@gh workflow run k3s.yaml -f destroy=true
+
+# Join tokens are generated once and kept out of git, so rebuilds and new nodes reuse them
+$(TOKENS)/%:
+	@mkdir -p $(@D)
+	@tr -dc a-f0-9 </dev/urandom | head -c 64 >$@
