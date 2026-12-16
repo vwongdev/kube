@@ -15,6 +15,8 @@ k3s-create: $(TOKENS)/server $(TOKENS)/agent
 		echo "node-ip: $$(tailscale ip -4)"; \
 		echo "tls-san: [$(call config,api_server)]"; \
 	} | sudo tee /etc/rancher/k3s/config.yaml >/dev/null
+	@sudo install -m 644 $(DIR)k3s-block-pod-ssh.service /etc/systemd/system/
+	@sudo systemctl enable --now k3s-block-pod-ssh.service
 	@curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=$(call config,k3s_version) sh -
 	@sudo sed 's|https://127.0.0.1:6443|https://$(call config,api_server):6443|' /etc/rancher/k3s/k3s.yaml \
 		| gh secret set K3S_KUBECONFIG --env $(ENVIRONMENT)

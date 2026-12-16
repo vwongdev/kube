@@ -123,7 +123,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
    ```sh
    providers/scripts/bootstrap.sh k3s.prod
    ```
-3. Tag the machine as a server, which lets it manage other nodes over Tailscale SSH:
+3. Tag the machine as a server, which lets it manage other nodes over Tailscale SSH; `k3s-create` blocks app containers from using that access, though anyone who can deploy to the cluster can still reach it:
    ```sh
    sudo tailscale up --ssh --advertise-tags=tag:k3s,tag:k3s-server
    ```
