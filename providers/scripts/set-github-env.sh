@@ -11,9 +11,6 @@ gcp)
 k3s)
     # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
     gh secret set CLOUDFLARE_API_TOKEN --env "$ENVIRONMENT"
-    # Tailscale OAuth client with auth keys write for tag:ci, letting the workflow reach the cluster API
-    gh secret set TS_OAUTH_CLIENT_ID --env "$ENVIRONMENT"
-    gh secret set TS_OAUTH_SECRET --env "$ENVIRONMENT"
     gh secret set K3S_SECRET_STORE --env "$ENVIRONMENT" <providers/k3s/secret-store.yaml
     ;;
 *)
