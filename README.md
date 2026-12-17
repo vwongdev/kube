@@ -21,6 +21,8 @@ direnv allow
 
 Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
 
+ArgoCD reads the manifests with the `GH_TOKEN` organisation secret, a personal access token with read access to all repositories in the `vwongdev` organisation.
+
 ## Providers
 ### k3d (Local / Self-Hosted)
 #### Prerequisites
@@ -55,7 +57,7 @@ Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
        cluster_name: kube-cluster
        repository_name: kube
    ```
-2. Bootstrap the account, which first prompts for any missing GitHub environment secrets. `GH_TOKEN` needs read access to all repositories in the `vwongdev` organisation. Only needed once; the workflow re-applies it afterwards:
+2. Bootstrap the account. Only needed once; the workflow re-applies it afterwards:
    ```sh
    providers/scripts/bootstrap.sh aws.prod
    ```
@@ -140,10 +142,10 @@ Remove a node with `make -f providers/k3s/Makefile k3s-leave NODE=tailnet-name`.
 ## Updating Secrets
 Bootstrap only sets GitHub environment secrets and variables that are missing. Change one afterwards with:
 ```sh
-gh secret set GH_TOKEN --env prod
+gh secret set CLOUDFLARE_API_TOKEN --env prod
 ```
 Use `gh variable set` for variables such as `GCP_ADMIN_EMAIL`. After editing `providers/k3s/secret-store.yaml`, push it and apply it:
 ```sh
 gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml && gh workflow run k3s.yaml
 ```
-To replace the k3s Tailscale OAuth client, delete `TS_OAUTH_CLIENT_ID` with `gh secret delete TS_OAUTH_CLIENT_ID --env prod`, re-run bootstrap, then revoke the old client in the Tailscale admin console.
+Change the organisation token with `gh secret set GH_TOKEN --org vwongdev`. To replace the k3s Tailscale OAuth client, delete `TS_OAUTH_CLIENT_ID` with `gh secret delete TS_OAUTH_CLIENT_ID --env prod`, re-run bootstrap, then revoke the old client in the Tailscale admin console.
