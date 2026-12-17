@@ -39,10 +39,10 @@ Before using Terraform, deploy `bootstrap/` via Infrastructure Manager (Google's
 ## Scripts
 
 Shared scripts in `providers/scripts/` take a `<provider>.<environment>` argument (e.g. `gcp.prod`) and read its entry from `providers/config.yaml`:
-- `bootstrap.sh` - Runs the first-time bootstrap outside CI/CD
+- `bootstrap.sh` - Runs the first-time bootstrap outside CI/CD, first setting the GitHub environment secrets through `set-github-env.sh`
 - `kubeconfig.sh` - Adds the cluster to the local kubeconfig using the current credentials
 - `name-servers.sh` - Prints the DNS zone name servers to delegate at the registrar
-- `set-github-env.sh` - Prompts for the GitHub environment secrets and variables kept out of the repository
+- `set-github-env.sh` - Prompts for the GitHub environment secrets and variables kept out of the repository; run it alone to change them after bootstrap
 - `terraform-init.sh` - Initialises Terraform against the environment's remote state (used by the workflow)
 - `terraform.sh` - Runs a Terraform command such as `plan` or `apply` with the environment's variables (used by the workflow)
 
