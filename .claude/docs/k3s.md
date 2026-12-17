@@ -51,6 +51,8 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 - `k3s-join NODE=<tailnet name> [ROLE=server]` - Installs k3s on a `tag:k3s` machine over Tailscale SSH and waits for it to be Ready
 - `k3s-leave NODE=<tailnet name>` - Drains the node, uninstalls k3s on it, then deletes it
 
+`providers/scripts/kubeconfig.sh k3s.prod` adds the cluster to the local kubeconfig as context `k3s-prod` from any admin machine on the tailnet: it reads the server's admin kubeconfig over Tailscale SSH, so admins re-authenticate through `check`, and points it at `api_server`
+
 ## Workflow
 
 `.github/workflows/k3s.yaml` runs on pushes to `main` and on demand:
