@@ -66,9 +66,11 @@ jobs:
           kubectl apply -k bootstrap/overlays/k3s-${{ matrix.environment }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-      # The secret store is kept out of the repository; it applies once ArgoCD has installed External Secrets Operator
+      # The secret store is kept out of the repository and optional; it applies once ArgoCD has installed External
+      # Secrets Operator
       - if: ${{ !inputs.destroy }}
         run: |
+          if [ -z "$SECRET_STORE" ]; then exit 0; fi
           timeout 600 bash -c 'until kubectl get crd clustersecretstores.external-secrets.io > /dev/null 2>&1; do sleep 10; done'
           printf '%s' "$SECRET_STORE" | kubectl apply -f -
         env:
