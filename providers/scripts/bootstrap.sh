@@ -3,21 +3,27 @@
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
-has_secret() {
-    [ "$(gh secret list --env "$ENVIRONMENT" --json name --jq "any(.[]; .name == \"$1\")")" = true ]
+# Whether a secret or variable exists; stdin is kept for the value set_missing pipes in
+has() {
+    [ "$(gh "$1" list --env "$ENVIRONMENT" --json name --jq "any(.[]; .name == \"$2\")" </dev/null)" = true ]
 }
 
-# Prompts for the GitHub environment secrets and variables kept out of the repository first, so their prompts come
-# before the slower steps below
+# Sets a secret or variable only when it is missing, so a re-run skips it; change one later with gh secret set or gh variable set
+set_missing() {
+    has "$1" "$2" || gh "$1" set "$2" --env "$ENVIRONMENT"
+}
+
+# Prompts for the missing GitHub environment secrets and variables kept out of the repository first, so their prompts
+# come before the slower steps below
 case $PROVIDER in
 aws) ;;
 gcp)
-    gh variable set GCP_ADMIN_EMAIL --env "$ENVIRONMENT"
+    set_missing variable GCP_ADMIN_EMAIL
     ;;
 k3s)
     # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
-    gh secret set CLOUDFLARE_API_TOKEN --env "$ENVIRONMENT"
-    gh secret set K3S_SECRET_STORE --env "$ENVIRONMENT" <providers/k3s/secret-store.yaml
+    set_missing secret CLOUDFLARE_API_TOKEN
+    set_missing secret K3S_SECRET_STORE <providers/k3s/secret-store.yaml
     ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
@@ -25,7 +31,7 @@ k3s)
     ;;
 esac
 # Personal access token with read access to the repository contents, used by ArgoCD to read the manifests
-gh secret set GH_TOKEN --env "$ENVIRONMENT"
+set_missing secret GH_TOKEN
 
 read -r ORG_NAME ORG_ID REPO_NAME REPO_ID < <(
     gh api 'repos/{owner}/{repo}' --jq '"\(.owner.login) \(.owner.id) \(.name) \(.id)"'
@@ -94,7 +100,7 @@ k3s)
             --data-binary @- "$TS_POLICY_URL" >/dev/null
 
     # OAuth client the workflow joins the tailnet with; its tag must be in the policy file first
-    if ! has_secret TS_OAUTH_CLIENT_ID; then
+    if ! has secret TS_OAUTH_CLIENT_ID; then
         TS_CLIENT=$(curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Content-Type: application/json' \
             --data '{"keyType": "client", "description": "GitHub Actions", "scopes": ["auth_keys"], "tags": ["tag:ci"]}' \
             https://api.tailscale.com/api/v2/tailnet/-/keys) || { echo "ERROR: $TS_CLIENT" >&2; exit 1; }
