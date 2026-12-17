@@ -30,8 +30,6 @@ k3s)
     exit 1
     ;;
 esac
-# Personal access token with read access to the repository contents, used by ArgoCD to read the manifests
-set_missing secret GH_TOKEN
 
 read -r ORG_NAME ORG_ID REPO_NAME REPO_ID < <(
     gh api 'repos/{owner}/{repo}' --jq '"\(.owner.login) \(.owner.id) \(.name) \(.id)"'
