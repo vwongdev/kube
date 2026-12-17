@@ -7,8 +7,25 @@ has_secret() {
     [ "$(gh secret list --env "$ENVIRONMENT" --json name --jq "any(.[]; .name == \"$1\")")" = true ]
 }
 
-# Sets the GitHub environment secrets first, so their prompts come before the slower steps below
-providers/scripts/set-github-env.sh "$TARGET"
+# Prompts for the GitHub environment secrets and variables kept out of the repository first, so their prompts come
+# before the slower steps below
+case $PROVIDER in
+aws) ;;
+gcp)
+    gh variable set GCP_ADMIN_EMAIL --env "$ENVIRONMENT"
+    ;;
+k3s)
+    # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
+    gh secret set CLOUDFLARE_API_TOKEN --env "$ENVIRONMENT"
+    gh secret set K3S_SECRET_STORE --env "$ENVIRONMENT" <providers/k3s/secret-store.yaml
+    ;;
+*)
+    echo "ERROR: Unsupported provider $PROVIDER" >&2
+    exit 1
+    ;;
+esac
+# Personal access token with read access to the repository contents, used by ArgoCD to read the manifests
+gh secret set GH_TOKEN --env "$ENVIRONMENT"
 
 read -r ORG_NAME ORG_ID REPO_NAME REPO_ID < <(
     gh api 'repos/{owner}/{repo}' --jq '"\(.owner.login) \(.owner.id) \(.name) \(.id)"'
