@@ -23,7 +23,6 @@ gcp)
 k3s)
     # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
     set_missing secret CLOUDFLARE_API_TOKEN
-    set_missing secret K3S_SECRET_STORE <providers/k3s/secret-store.yaml
     ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
