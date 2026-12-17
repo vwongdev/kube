@@ -9,6 +9,8 @@ config = $(shell yq -e '.$(TARGET).$(1)' $(DIR)../config.yaml)
 
 # Install k3s on this machine, push its kubeconfig to GitHub, then deploy Terraform and ArgoCD through the workflow
 k3s-create: $(TOKENS)/server $(TOKENS)/agent
+	@tailscale status --json | jq -e '["tag:k3s", "tag:k3s-server"] - (.Self.Tags // []) == []' >/dev/null \
+		|| { echo "ERROR: Tag this machine first: sudo tailscale up --ssh --advertise-tags=tag:k3s,tag:k3s-server" >&2; exit 1; }
 	@sudo install -D -m 600 $(TOKENS)/server /etc/rancher/k3s/server-token
 	@sudo install -D -m 600 $(TOKENS)/agent /etc/rancher/k3s/agent-token
 	@{ cat $(DIR)k3s.yaml; \
