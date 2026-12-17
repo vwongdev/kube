@@ -38,7 +38,7 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 ## Bootstrap
 
 `providers/scripts/bootstrap.sh k3s.prod` runs once:
-- Prompts for any missing GitHub environment secrets, so `secret-store.yaml` must exist first
+- Prompts for any missing GitHub environment secrets; the optional `K3S_SECRET_STORE` is set separately
 - Adds `tag:ci`, `tag:k3s` and `tag:k3s-server` to the tailnet policy file, with grants for CI and admins to reach the API (TCP 6443), for nodes to reach each other (TCP 6443, 10250, 2379–2380; UDP 8472), and Tailscale SSH (TCP 22) as root to `tag:k3s` from admins, who re-authenticate through `check`, and `tag:k3s-server` only, so a worker or its pods cannot reach a server as root; the JSON round trip drops the policy file's comments
 - Creates an OAuth client with the `auth_keys` scope for `tag:ci` and sets it as the `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` secrets, unless `TS_OAUTH_CLIENT_ID` exists; to replace the client, delete that secret, re-run bootstrap and revoke the old client
 - Server nodes carry both `tag:k3s` and `tag:k3s-server`; `k3s-join` and `k3s-leave` run from a server
@@ -59,16 +59,16 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 1. Applies Terraform (or destroys it with `destroy=true`, skipping the rest)
 2. Joins the tailnet as `tag:ci` with the Tailscale OAuth client and reaches the API at `api_server`
 3. Writes the tunnel token Secret, installs ArgoCD and applies `bootstrap/overlays/k3s-prod`
-4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist
+4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist, skipping it when the secret is missing
 
-k3s version or configuration changes need `k3s-create` again; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
+k3s version or configuration changes need `k3s-create` again; adding or changing the secret store needs `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
 
 ## Secrets
 
 GitHub environment secrets, set by bootstrap when missing unless noted; change one with `gh secret set`:
 - `CLOUDFLARE_API_TOKEN` - Terraform provider and R2 backend
 - `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` - Tailscale OAuth client for `tag:ci`, created by bootstrap
-- `K3S_SECRET_STORE` - Contents of the gitignored `providers/k3s/secret-store.yaml`
+- `K3S_SECRET_STORE` - Optional; contents of the gitignored `providers/k3s/secret-store.yaml`, not set by bootstrap
 - `K3S_KUBECONFIG` - Cluster admin kubeconfig, pushed by `k3s-create`
 
 `GH_TOKEN` is an organisation secret shared with AWS and GCP; bootstrap does not set it.
