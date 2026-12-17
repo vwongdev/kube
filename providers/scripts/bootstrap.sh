@@ -71,6 +71,13 @@ k3s)
         ' |
         curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Content-Type: application/json' \
             --data-binary @- "$TS_POLICY_URL" >/dev/null
+
+    # OAuth client the workflow joins the tailnet with; its tag must be in the policy file first
+    TS_CLIENT=$(curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Content-Type: application/json' \
+        --data '{"keyType": "client", "description": "GitHub Actions", "scopes": ["auth_keys"], "tags": ["tag:ci"]}' \
+        https://api.tailscale.com/api/v2/tailnet/-/keys) || { echo "ERROR: $TS_CLIENT" >&2; exit 1; }
+    jq -r .id <<<"$TS_CLIENT" | gh secret set TS_OAUTH_CLIENT_ID --env "$ENVIRONMENT"
+    jq -r .key <<<"$TS_CLIENT" | gh secret set TS_OAUTH_SECRET --env "$ENVIRONMENT"
     ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
