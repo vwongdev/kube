@@ -3,6 +3,10 @@
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
+has_secret() {
+    [ "$(gh secret list --env "$ENVIRONMENT" --json name --jq "any(.[]; .name == \"$1\")")" = true ]
+}
+
 # Sets the GitHub environment secrets first, so their prompts come before the slower steps below
 providers/scripts/set-github-env.sh "$TARGET"
 
@@ -73,11 +77,13 @@ k3s)
             --data-binary @- "$TS_POLICY_URL" >/dev/null
 
     # OAuth client the workflow joins the tailnet with; its tag must be in the policy file first
-    TS_CLIENT=$(curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Content-Type: application/json' \
-        --data '{"keyType": "client", "description": "GitHub Actions", "scopes": ["auth_keys"], "tags": ["tag:ci"]}' \
-        https://api.tailscale.com/api/v2/tailnet/-/keys) || { echo "ERROR: $TS_CLIENT" >&2; exit 1; }
-    jq -r .id <<<"$TS_CLIENT" | gh secret set TS_OAUTH_CLIENT_ID --env "$ENVIRONMENT"
-    jq -r .key <<<"$TS_CLIENT" | gh secret set TS_OAUTH_SECRET --env "$ENVIRONMENT"
+    if ! has_secret TS_OAUTH_CLIENT_ID; then
+        TS_CLIENT=$(curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Content-Type: application/json' \
+            --data '{"keyType": "client", "description": "GitHub Actions", "scopes": ["auth_keys"], "tags": ["tag:ci"]}' \
+            https://api.tailscale.com/api/v2/tailnet/-/keys) || { echo "ERROR: $TS_CLIENT" >&2; exit 1; }
+        jq -r .id <<<"$TS_CLIENT" | gh secret set TS_OAUTH_CLIENT_ID --env "$ENVIRONMENT"
+        jq -r .key <<<"$TS_CLIENT" | gh secret set TS_OAUTH_SECRET --env "$ENVIRONMENT"
+    fi
     ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
