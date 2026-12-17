@@ -55,7 +55,7 @@ Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
        cluster_name: kube-cluster
        repository_name: kube
    ```
-2. Bootstrap the account, which first prompts for the GitHub environment secrets. `GH_TOKEN` needs read access to all repositories in the `vwongdev` organisation. Only needed once; the workflow re-applies it afterwards:
+2. Bootstrap the account, which first prompts for any missing GitHub environment secrets. `GH_TOKEN` needs read access to all repositories in the `vwongdev` organisation. Only needed once; the workflow re-applies it afterwards:
    ```sh
    providers/scripts/bootstrap.sh aws.prod
    ```
@@ -81,7 +81,7 @@ Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
        cluster_name: kube-cluster
        repository_name: kube
    ```
-2. Bootstrap the project, which first prompts for the GitHub environment secrets, including the admin email. Only needed once; the workflow re-applies it afterwards:
+2. Bootstrap the project, which first prompts for any missing GitHub environment secrets, including the admin email. Only needed once; the workflow re-applies it afterwards:
    ```sh
    providers/scripts/bootstrap.sh gcp.prod
    ```
@@ -110,7 +110,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
        k3s_version: v1.37.3+k3s1
        api_server: desktop.tailnet-name.ts.net
    ```
-2. Copy [`providers/k3s/secret-store.example.yaml`](providers/k3s/secret-store.example.yaml) to `providers/k3s/secret-store.yaml` and fill in the values, then bootstrap, which sets the GitHub environment secrets adds the tailnet tags and grants, and creates the Tailscale OAuth client the workflow uses. Only needed once; the workflow creates the Terraform state bucket on its first run:
+2. Copy [`providers/k3s/secret-store.example.yaml`](providers/k3s/secret-store.example.yaml) to `providers/k3s/secret-store.yaml` and fill in the values, then bootstrap, which sets any missing GitHub environment secrets, adds the tailnet tags and grants, and creates the Tailscale OAuth client the workflow uses. Only needed once; the workflow creates the Terraform state bucket on its first run:
    ```sh
    providers/scripts/bootstrap.sh k3s.prod
    ```
@@ -136,3 +136,14 @@ Uninstall k3s and remove the Cloudflare resources with `make -f providers/k3s/Ma
    ```
 
 Remove a node with `make -f providers/k3s/Makefile k3s-leave NODE=tailnet-name`.
+
+## Updating Secrets
+Bootstrap only sets GitHub environment secrets and variables that are missing. Change one afterwards with:
+```sh
+gh secret set GH_TOKEN --env prod
+```
+Use `gh variable set` for variables such as `GCP_ADMIN_EMAIL`. After editing `providers/k3s/secret-store.yaml`, push it and apply it:
+```sh
+gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml && gh workflow run k3s.yaml
+```
+To replace the k3s Tailscale OAuth client, delete `TS_OAUTH_CLIENT_ID` with `gh secret delete TS_OAUTH_CLIENT_ID --env prod`, re-run bootstrap, then revoke the old client in the Tailscale admin console.
