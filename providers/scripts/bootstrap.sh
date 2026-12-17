@@ -3,6 +3,9 @@
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 
+# Sets the GitHub environment secrets first, so their prompts come before the slower steps below
+providers/scripts/set-github-env.sh "$TARGET"
+
 read -r ORG_NAME ORG_ID REPO_NAME REPO_ID < <(
     gh api 'repos/{owner}/{repo}' --jq '"\(.owner.login) \(.owner.id) \(.name) \(.id)"'
 )
