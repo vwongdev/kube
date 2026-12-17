@@ -55,15 +55,11 @@ Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
        cluster_name: kube-cluster
        repository_name: kube
    ```
-2. Bootstrap the account. Only needed once; the workflow re-applies it afterwards:
+2. Bootstrap the account, which first prompts for the GitHub environment secrets. `GH_TOKEN` needs read access to all repositories in the `vwongdev` organisation. Only needed once; the workflow re-applies it afterwards:
    ```sh
    providers/scripts/bootstrap.sh aws.prod
    ```
-3. Set the GitHub environment secrets. `GH_TOKEN` needs read access to all repositories in the `vwongdev` organisation:
-   ```sh
-   providers/scripts/set-github-env.sh aws.prod
-   ```
-4. Run the workflow. The first run halts until these name servers are added at the domain registrar:
+3. Run the workflow. The first run halts until these name servers are added at the domain registrar:
    ```sh
    providers/scripts/name-servers.sh aws.prod
    ```
@@ -85,15 +81,11 @@ Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
        cluster_name: kube-cluster
        repository_name: kube
    ```
-2. Bootstrap the project. Only needed once; the workflow re-applies it afterwards:
+2. Bootstrap the project, which first prompts for the GitHub environment secrets, including the admin email. Only needed once; the workflow re-applies it afterwards:
    ```sh
    providers/scripts/bootstrap.sh gcp.prod
    ```
-3. Set the GitHub environment secrets and the admin email:
-   ```sh
-   providers/scripts/set-github-env.sh gcp.prod
-   ```
-4. Run the workflow. The first run halts until these name servers are added at the domain registrar:
+3. Run the workflow. The first run halts until these name servers are added at the domain registrar:
    ```sh
    providers/scripts/name-servers.sh gcp.prod
    ```
@@ -119,7 +111,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
        k3s_version: v1.37.3+k3s1
        api_server: desktop.tailnet-name.ts.net
    ```
-2. Add the tailnet tags and grants. Only needed once; the workflow creates the Terraform state bucket on its first run:
+2. Copy [`providers/k3s/secret-store.example.yaml`](providers/k3s/secret-store.example.yaml) to `providers/k3s/secret-store.yaml` and fill in the values, then bootstrap, which sets the GitHub environment secrets and adds the tailnet tags and grants. Only needed once; the workflow creates the Terraform state bucket on its first run:
    ```sh
    providers/scripts/bootstrap.sh k3s.prod
    ```
@@ -127,11 +119,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
    ```sh
    sudo tailscale up --ssh --advertise-tags=tag:k3s,tag:k3s-server
    ```
-4. Copy [`providers/k3s/secret-store.example.yaml`](providers/k3s/secret-store.example.yaml) to `providers/k3s/secret-store.yaml`, fill in the values, then set the GitHub environment secrets:
-   ```sh
-   providers/scripts/set-github-env.sh k3s.prod
-   ```
-5. Install k3s and run the workflow:
+4. Install k3s and run the workflow:
    ```sh
    make -f providers/k3s/Makefile k3s-create
    ```
