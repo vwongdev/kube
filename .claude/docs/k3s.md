@@ -38,9 +38,9 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 ## Bootstrap
 
 `providers/scripts/bootstrap.sh k3s.prod` runs once:
-- Sets the GitHub environment secrets through `set-github-env.sh`, so `secret-store.yaml` must exist first
+- Prompts for any missing GitHub environment secrets, so `secret-store.yaml` must exist first
 - Adds `tag:ci`, `tag:k3s` and `tag:k3s-server` to the tailnet policy file, with grants for CI and admins to reach the API (TCP 6443), for nodes to reach each other (TCP 6443, 10250, 2379–2380; UDP 8472), and Tailscale SSH (TCP 22) as root to `tag:k3s` from admins, who re-authenticate through `check`, and `tag:k3s-server` only, so a worker or its pods cannot reach a server as root; the JSON round trip drops the policy file's comments
-- Creates an OAuth client with the `auth_keys` scope for `tag:ci` and sets it as the `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` secrets; each run creates a new client and leaves earlier ones valid
+- Creates an OAuth client with the `auth_keys` scope for `tag:ci` and sets it as the `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` secrets, unless `TS_OAUTH_CLIENT_ID` exists; to replace the client, delete that secret, re-run bootstrap and revoke the old client
 - Server nodes carry both `tag:k3s` and `tag:k3s-server`; `k3s-join` and `k3s-leave` run from a server
 - Pod traffic to the tailnet leaves with its node's address, so `k3s-create` and `k3s-join` install `k3s-block-pod-ssh.service`, which drops pod traffic to TCP 22 on tailnet addresses; otherwise a pod on a server could SSH as root to every node. This stops a compromised app container, not anyone who can deploy to the cluster: `hostNetwork` pods and Services with tailnet endpoints get past it
 
@@ -59,11 +59,11 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 3. Writes the tunnel token Secret, installs ArgoCD and applies `bootstrap/overlays/k3s-prod`
 4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist
 
-k3s version or configuration changes need `k3s-create` again; secret store changes need `set-github-env.sh k3s.prod`.
+k3s version or configuration changes need `k3s-create` again; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
 
 ## Secrets
 
-GitHub environment secrets, set by `providers/scripts/set-github-env.sh k3s.prod` (which bootstrap runs) unless noted:
+GitHub environment secrets, set by bootstrap when missing unless noted; change one with `gh secret set`:
 - `CLOUDFLARE_API_TOKEN` - Terraform provider and R2 backend
 - `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` - Tailscale OAuth client for `tag:ci`, created by bootstrap
 - `K3S_SECRET_STORE` - Contents of the gitignored `providers/k3s/secret-store.yaml`
