@@ -68,4 +68,5 @@ GitHub environment secrets, set by bootstrap when missing unless noted; change o
 - `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` - Tailscale OAuth client for `tag:ci`, created by bootstrap
 - `K3S_SECRET_STORE` - Contents of the gitignored `providers/k3s/secret-store.yaml`
 - `K3S_KUBECONFIG` - Cluster admin kubeconfig, pushed by `k3s-create`
-- `GH_TOKEN` - Shared with AWS and GCP
+
+`GH_TOKEN` is an organisation secret shared with AWS and GCP; bootstrap does not set it.
