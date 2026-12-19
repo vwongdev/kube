@@ -41,10 +41,10 @@ jobs:
       - run: providers/scripts/terraform-init.sh aws.${{ matrix.environment }}
       - run: providers/scripts/terraform.sh aws.${{ matrix.environment }} apply -auto-approve
       - run: aws eks update-kubeconfig --name "$(terraform -chdir=providers/aws output -raw cluster_name)" --region ${{ steps.config.outputs.region }}
-      - run: sh bootstrap/install-argocd.sh
+      - run: sh argocd/install-argocd.sh
       - run: |
-          sed -i "s|\$GH_TOKEN|${GH_TOKEN}|g" bootstrap/base/secret.yaml
-          kubectl apply -k bootstrap/overlays/aws-${{ matrix.environment }}
+          sed -i "s|\$GH_TOKEN|${GH_TOKEN}|g" argocd/base/secret.yaml
+          kubectl apply -k argocd/overlays/aws-${{ matrix.environment }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
       - run: docker build apps/sample-app -t "$(terraform -chdir=providers/aws output -raw repository_url)"
