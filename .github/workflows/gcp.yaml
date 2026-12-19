@@ -42,10 +42,10 @@ jobs:
         env:
           GCP_ADMIN_EMAIL: ${{ vars.GCP_ADMIN_EMAIL }}
       - run: gcloud container clusters get-credentials "$(terraform -chdir=providers/gcp output -raw cluster_name)" --location ${{ steps.config.outputs.zone }}
-      - run: sh bootstrap/install-argocd.sh
+      - run: sh argocd/install-argocd.sh
       - run: |
-          sed -i "s|\$GH_TOKEN|${GH_TOKEN}|g" bootstrap/base/secret.yaml
-          kubectl apply -k bootstrap/overlays/gcp-${{ matrix.environment }}
+          sed -i "s|\$GH_TOKEN|${GH_TOKEN}|g" argocd/base/secret.yaml
+          kubectl apply -k argocd/overlays/gcp-${{ matrix.environment }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
       - run: docker build apps/sample-app -t "$(terraform -chdir=providers/gcp output -raw repository_url)/sample-app"
