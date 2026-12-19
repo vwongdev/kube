@@ -58,7 +58,7 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 `.github/workflows/k3s.yaml` runs on pushes to `main` and on demand:
 1. Applies Terraform (or destroys it with `destroy=true`, skipping the rest)
 2. Joins the tailnet as `tag:ci` with the Tailscale OAuth client and reaches the API at `api_server`
-3. Writes the tunnel token Secret, installs ArgoCD and applies `bootstrap/overlays/k3s-prod`
+3. Writes the tunnel token Secret, installs ArgoCD and applies `argocd/overlays/k3s-prod`
 4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist
 
 k3s version or configuration changes need `k3s-create` again; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
