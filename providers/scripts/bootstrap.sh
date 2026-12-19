@@ -21,9 +21,18 @@ gcp)
     set_missing variable GCP_ADMIN_EMAIL
     ;;
 k3s)
+    # Checked before any prompt so a missing file stops the script before anything is set
+    if ! has secret K3S_SECRET_STORE; then
+        SECRET_STORE=providers/k3s/secret-store.yaml
+        if [ ! -f "$SECRET_STORE" ]; then
+            cp providers/k3s/secret-store.example.yaml "$SECRET_STORE"
+            echo "ERROR: Fill in $SECRET_STORE, then re-run" >&2
+            exit 1
+        fi
+        gh secret set K3S_SECRET_STORE --env "$ENVIRONMENT" <"$SECRET_STORE"
+    fi
     # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
     set_missing secret CLOUDFLARE_API_TOKEN
-    set_missing secret K3S_SECRET_STORE <providers/k3s/secret-store.yaml
     ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
