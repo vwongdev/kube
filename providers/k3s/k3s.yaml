@@ -2,6 +2,7 @@
 cluster-init: true
 disable:
   - traefik
+  - gateway-api-crd
 flannel-iface: tailscale0
 token-file: /etc/rancher/k3s/server-token
 agent-token-file: /etc/rancher/k3s/agent-token
