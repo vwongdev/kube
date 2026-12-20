@@ -112,7 +112,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
        k3s_version: v1.37.3+k3s1
        api_server: desktop.tailnet-name.ts.net
    ```
-2. Copy [`providers/k3s/secret-store.example.yaml`](providers/k3s/secret-store.example.yaml) to `providers/k3s/secret-store.yaml` and fill in the values, then bootstrap, which sets any missing GitHub environment secrets, adds the tailnet tags and grants, and creates the Tailscale OAuth client the workflow uses. Only needed once; the workflow creates the Terraform state bucket on its first run:
+2. Bootstrap, which creates `providers/k3s/secret-store.yaml` from [the example](providers/k3s/secret-store.example.yaml) when missing, sets any missing GitHub environment secrets, adds the tailnet tags and grants, and creates the Tailscale OAuth client the workflow uses. Only needed once; the workflow creates the Terraform state bucket on its first run:
    ```sh
    providers/scripts/bootstrap.sh k3s.prod
    ```
