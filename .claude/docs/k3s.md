@@ -38,7 +38,7 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 ## Bootstrap
 
 `providers/scripts/bootstrap.sh k3s.prod` runs once:
-- Prompts for any missing GitHub environment secrets, so `secret-store.yaml` must exist first
+- Prompts for any missing GitHub environment secrets; if `K3S_SECRET_STORE` is missing and `secret-store.yaml` does not exist, copies the example there and uploads it, since no app reads from the store yet
 - Adds `tag:ci`, `tag:k3s` and `tag:k3s-server` to the tailnet policy file, with grants for CI and admins to reach the API (TCP 6443), for nodes to reach each other (TCP 6443, 10250, 2379–2380; UDP 8472), and Tailscale SSH (TCP 22) as root to `tag:k3s` from admins, who re-authenticate through `check`, and `tag:k3s-server` only, so a worker or its pods cannot reach a server as root; the JSON round trip drops the policy file's comments
 - Creates an OAuth client with the `auth_keys` scope for `tag:ci` and sets it as the `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` secrets, unless `TS_OAUTH_CLIENT_ID` exists; to replace the client, delete that secret, re-run bootstrap and revoke the old client
 - Server nodes carry both `tag:k3s` and `tag:k3s-server`; `k3s-join` and `k3s-leave` run from a server
