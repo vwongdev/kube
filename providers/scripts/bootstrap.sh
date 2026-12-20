@@ -27,8 +27,34 @@ gcp)
     set_missing variable GCP_ADMIN_EMAIL
     ;;
 k3s)
-    # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
+    # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, Access edit, and DNS edit and zone read on the domain
+    if ! has secret CLOUDFLARE_API_TOKEN || ! has secret GOOGLE_CLIENT_ID; then
+        [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { read -rsp 'Cloudflare API token: ' CLOUDFLARE_API_TOKEN && echo; }
+    fi
     set_missing secret CLOUDFLARE_API_TOKEN
+    # The Google OAuth client is registered against the Zero Trust team domain, which only the dashboard can create,
+    # so check it exists and print the client's URIs before prompting for it
+    if ! has secret GOOGLE_CLIENT_ID; then
+        ORGANIZATION=$(curl --silent --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$(config account_id)/access/organizations")
+        AUTH_DOMAIN=$(jq -r '.result.auth_domain // empty' <<<"$ORGANIZATION")
+        if [ -z "$AUTH_DOMAIN" ]; then
+            echo "ERROR: $(jq -r '[.errors[]?.message] | join("; ")' <<<"$ORGANIZATION")" >&2
+            echo "Enable Zero Trust and choose a team name at https://one.dash.cloudflare.com, then re-run" >&2
+            exit 1
+        fi
+        cat >&2 <<EOT
+Create a Google OAuth client at https://console.cloud.google.com/auth/clients/create:
+  Application type: Web application
+  Authorised JavaScript origin: https://$AUTH_DOMAIN
+  Authorised redirect URI: https://$AUTH_DOMAIN/cdn-cgi/access/callback
+Add each allowed email as a test user under Audience while the app is in testing.
+EOT
+    fi
+    # Google OAuth client for the Cloudflare Access login, and the comma-separated emails allowed through it
+    set_missing secret GOOGLE_CLIENT_ID
+    set_missing secret GOOGLE_CLIENT_SECRET
+    set_missing secret ACCESS_ALLOWED_EMAILS
     # The example store works until an app reads secrets from it
     SECRET_STORE=providers/k3s/secret-store.yaml
     if ! has secret K3S_SECRET_STORE; then
