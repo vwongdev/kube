@@ -8,9 +8,15 @@ has() {
     [ "$(gh "$1" list --env "$ENVIRONMENT" --json name --jq "any(.[]; .name == \"$2\")" </dev/null)" = true ]
 }
 
-# Sets a secret or variable only when it is missing, so a re-run skips it; change one later with gh secret set or gh variable set
+# Sets a secret or variable only when it is missing, so a re-run skips it; change one later with gh secret set or gh variable set.
+# Takes the value from the environment variable of the same name when set, otherwise prompts
 set_missing() {
-    has "$1" "$2" || gh "$1" set "$2" --env "$ENVIRONMENT"
+    has "$1" "$2" && return
+    if [ -n "${!2:-}" ]; then
+        printf '%s' "${!2}" | gh "$1" set "$2" --env "$ENVIRONMENT"
+    else
+        gh "$1" set "$2" --env "$ENVIRONMENT"
+    fi
 }
 
 # Prompts for the missing GitHub environment secrets and variables kept out of the repository first, so their prompts
@@ -82,7 +88,7 @@ gcp)
     ;;
 k3s)
     # Adds the tags and grants the cluster needs to the tailnet policy file; the JSON round trip drops its comments
-    read -rsp 'Tailscale API access token: ' TS_API_KEY && echo
+    [ -n "${TS_API_KEY:-}" ] || { read -rsp 'Tailscale API access token: ' TS_API_KEY && echo; }
     TS_POLICY_URL=https://api.tailscale.com/api/v2/tailnet/-/acl
     curl --silent --fail-with-body --user "$TS_API_KEY:" --header 'Accept: application/json' "$TS_POLICY_URL" |
         jq '
