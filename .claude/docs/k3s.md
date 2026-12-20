@@ -14,6 +14,7 @@ providers/k3s/
 ├── secret-store.example.yaml   # Template for the gitignored secret-store.yaml
 └── scripts/
     ├── join-node.sh            # Joins a tailnet machine over Tailscale SSH
+    ├── push-app-image.sh       # Pushes an image to GitHub Container Registry
     └── r2-env.sh               # Derives R2 credentials for the Terraform backend
 ```
 
@@ -68,6 +69,7 @@ k3s version or configuration changes need `k3s-create` again; secret store chang
 k3s has no registry credentials, so apps pull public images from GitHub Container Registry:
 - `.github/workflows/publish-image.yaml` also pushes `ghcr.io/vwongdev/<repository>/<image>:<commit>`; callers grant `packages: write`
 - A new package starts private and must be made public once in its package settings
+- The k3s workflow pushes `sample-app` as `ghcr.io/vwongdev/kube/sample-app:latest` with `scripts/push-app-image.sh`, which also works locally once `gh` has the `write:packages` scope
 
 ## Secrets
 
