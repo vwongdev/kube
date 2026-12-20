@@ -98,7 +98,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
 #### Prerequisites
 - Linux machine on the tailnet with `sudo`
 - Domain on Cloudflare, with R2 enabled on the account
-- Cloudflare user API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
+- Cloudflare user API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain; [create one with these pre-filled](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22argotunnel%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_r2%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=kube%20k3s), then limit zone resources to the domain
 - Tailscale API access token, used once by the bootstrap
 
 #### Setup
