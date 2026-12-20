@@ -1,7 +1,7 @@
 name: Publish image
 
-# Called by organisation repositories to push images to ECR and Artifact Registry.
-# Callers must grant `id-token: write`. Images are tagged <registry>/<calling repository>/<image>:<commit>.
+# Called by organisation repositories to push images to ECR, Artifact Registry and GitHub Container Registry.
+# Callers must grant `id-token: write` and `packages: write`. Images are tagged <registry>/<calling repository>/<image>:<commit>.
 on:
   workflow_call:
     inputs:
@@ -88,5 +88,34 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ needs.config.outputs.gcp_repository }}/${{ github.event.repository.name }}/${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # k3s pulls from here without credentials, so packages must be public
+  publish-ghcr:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include: ${{ fromJSON(inputs.images) }}
+    steps:
+      - uses: actions/checkout@v7
+      # Image names must be lowercase
+      - id: name
+        run: echo "repository=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ steps.name.outputs.repository }}/${{ matrix.image }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
