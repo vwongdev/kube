@@ -23,7 +23,15 @@ gcp)
 k3s)
     # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, and DNS edit and zone read on the domain
     set_missing secret CLOUDFLARE_API_TOKEN
-    set_missing secret K3S_SECRET_STORE <providers/k3s/secret-store.yaml
+    # The example store works until an app reads secrets from it
+    SECRET_STORE=providers/k3s/secret-store.yaml
+    if ! has secret K3S_SECRET_STORE; then
+        if [ ! -f "$SECRET_STORE" ]; then
+            cp providers/k3s/secret-store.example.yaml "$SECRET_STORE"
+            echo "Created $SECRET_STORE from the example; edit it when an app needs secrets" >&2
+        fi
+        gh secret set K3S_SECRET_STORE --env "$ENVIRONMENT" <"$SECRET_STORE"
+    fi
     ;;
 *)
     echo "ERROR: Unsupported provider $PROVIDER" >&2
