@@ -23,5 +23,5 @@ k3s:
     account_id: "4183e426d008a0034cf123d94194966d"
     domain: vwong.dev
     state_bucket: tf-state-bucket
-    k3s_version: v1.37.3+k3s1
+    k3s_version: v1.37.4+k3s1
     api_server: desktop.taild82f68.ts.net
