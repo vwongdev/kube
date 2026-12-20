@@ -21,6 +21,8 @@ direnv allow
 
 Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
 
+Bootstrap prompts for any missing values; export one under the same name to skip its prompt, such as `CLOUDFLARE_API_TOKEN`, `TS_API_KEY` or `GCP_ADMIN_EMAIL`.
+
 ArgoCD reads the manifests with the `GH_TOKEN` organisation secret, a personal access token with read access to all repositories in the `vwongdev` organisation.
 
 ## Providers
