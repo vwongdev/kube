@@ -62,6 +62,8 @@ jobs:
   publish-gcp:
     needs: config
     runs-on: ubuntu-24.04
+    # TODO: Remove job once the Google Cloud project is torn down
+    continue-on-error: true
     strategy:
       matrix:
         include: ${{ fromJSON(inputs.images) }}
