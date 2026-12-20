@@ -27,6 +27,9 @@ jobs:
     environment: ${{ matrix.environment }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TF_VAR_google_client_id: ${{ secrets.GOOGLE_CLIENT_ID }}
+      TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      TF_VAR_allowed_emails: ${{ secrets.ACCESS_ALLOWED_EMAILS }}
     steps:
       - uses: actions/checkout@v5
       - id: config
@@ -73,10 +76,18 @@ jobs:
           kubectl apply -k argocd/overlays/k3s-${{ matrix.environment }}
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-      # The secret store is kept out of the repository; it applies once ArgoCD has installed External Secrets Operator
+      # The secret store is kept out of the repository; it applies once ArgoCD has installed External Secrets Operator.
+      # It gains a cloudflare-access key with the issuer and audience apps verify the Access assertion against
       - if: ${{ !inputs.destroy }}
         run: |
+          source providers/scripts/config.sh k3s.${{ matrix.environment }}
+          source providers/k3s/scripts/r2-env.sh
+          ACCESS=$(terraform -chdir=providers/k3s output -json |
+            jq -ce '{ISSUER_URL: .access_issuer.value, AUDIENCE: .access_audience.value}')
+          export ACCESS
           timeout 600 bash -c 'until kubectl get crd clustersecretstores.external-secrets.io > /dev/null 2>&1; do sleep 10; done'
-          printf '%s' "$SECRET_STORE" | kubectl apply -f -
+          printf '%s' "$SECRET_STORE" |
+            yq '.spec.provider.fake.data |= map(select(.key != "cloudflare-access")) + [{"key": "cloudflare-access", "value": strenv(ACCESS)}]' |
+            kubectl apply -f -
         env:
           SECRET_STORE: ${{ secrets.K3S_SECRET_STORE }}

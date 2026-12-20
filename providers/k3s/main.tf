@@ -63,3 +63,44 @@ data "cloudflare_zero_trust_tunnel_cloudflared_token" "k3s" {
   account_id = var.account_id
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.k3s.id
 }
+
+# The team domain and Zero Trust plan are set up once in the dashboard; Terraform cannot enable Zero Trust
+data "cloudflare_zero_trust_organization" "team" {
+  account_id = var.account_id
+}
+
+resource "cloudflare_zero_trust_access_identity_provider" "google" {
+  account_id = var.account_id
+  name       = "Google"
+  type       = "google"
+  config = {
+    client_id     = var.google_client_id
+    client_secret = var.google_client_secret
+  }
+}
+
+# Every subdomain requires a Google login by an allowed email before requests reach the tunnel. Access forwards the
+# user's identity to apps in the Cf-Access-Jwt-Assertion header, signed for this application's audience tag.
+resource "cloudflare_zero_trust_access_application" "subdomains" {
+  account_id                = var.account_id
+  name                      = "Subdomains"
+  type                      = "self_hosted"
+  domain                    = "*.${var.domain}"
+  allowed_idps              = [cloudflare_zero_trust_access_identity_provider.google.id]
+  auto_redirect_to_identity = true
+  policies = [{
+    name     = "Allowed emails"
+    decision = "allow"
+    include  = [for email in split(",", var.allowed_emails) : { email = { email = trimspace(email) } }]
+  }]
+  # Managed OAuth lets clients without a browser session, such as MCP clients, register themselves and sign in
+  oauth_configuration = {
+    enabled = true
+    dynamic_client_registration = {
+      enabled                = true
+      allow_any_on_localhost = true
+      allow_any_on_loopback  = true
+      allowed_uris           = ["https://claude.ai/api/mcp/auth_callback"]
+    }
+  }
+}
