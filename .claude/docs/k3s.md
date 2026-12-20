@@ -63,6 +63,12 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 
 k3s version or configuration changes need `k3s-create` again; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
 
+## Images
+
+k3s has no registry credentials, so apps pull public images from GitHub Container Registry:
+- `.github/workflows/publish-image.yaml` also pushes `ghcr.io/vwongdev/<repository>/<image>:<commit>`; callers grant `packages: write`
+- A new package starts private and must be made public once in its package settings
+
 ## Secrets
 
 GitHub environment secrets, set by bootstrap when missing unless noted; change one with `gh secret set`:
