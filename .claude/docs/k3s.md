@@ -27,7 +27,7 @@ providers/k3s/
 
 ## Cluster Configuration
 
-- Embedded etcd (`cluster-init`), flannel on `tailscale0`
+- Embedded etcd (`cluster-init`), flannel on `tailscale0`; Traefik and the bundled Gateway API CRDs are disabled, as Envoy Gateway installs its own experimental-channel CRDs and k3s's admission policy would block them
 - `k3s-create` adds `node-ip` (the machine's tailnet IP) and `tls-san` (`api_server` from `providers/config.yaml`)
 - Server and agent join tokens are generated once into the gitignored `providers/k3s/tokens/`
 
