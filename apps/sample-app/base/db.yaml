@@ -4,5 +4,6 @@ metadata:
   name: app-db
 spec:
   instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie
   storage:
     size: 1Gi
