@@ -1,0 +1,31 @@
+# Confines the manifests repository to app namespaces. Deny each namespace core creates here, so apps cannot deploy to it
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: apps-repository
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/vwongdev/apps.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: '*'
+    - server: https://kubernetes.default.svc
+      namespace: '!argocd'
+    - server: https://kubernetes.default.svc
+      namespace: '!cloudflared'
+    - server: https://kubernetes.default.svc
+      namespace: '!cnpg-system'
+    - server: https://kubernetes.default.svc
+      namespace: '!envoy-gateway-system'
+    - server: https://kubernetes.default.svc
+      namespace: '!external-dns'
+    - server: https://kubernetes.default.svc
+      namespace: '!external-secrets'
+    - server: https://kubernetes.default.svc
+      namespace: '!gateway'
+    - server: https://kubernetes.default.svc
+      namespace: '!kube-*'
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace

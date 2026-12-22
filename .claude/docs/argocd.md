@@ -22,6 +22,7 @@ argocd/
 │   ├── root.yaml        # Root application (bootstraps core infrastructure)
 │   ├── apps.yaml        # ApplicationSet (auto-discovers the sample app only)
 │   ├── apps-repository.yaml # ApplicationSet (auto-discovers apps in vwongdev/apps)
+│   ├── apps-repository-project.yaml # Project limiting what vwongdev/apps can deploy
 │   └── secret.yaml      # Git repository credentials
 └── overlays/
     ├── aws-prod/         # Production environment patches
@@ -45,6 +46,7 @@ argocd/
 ### ApplicationSet (`apps-repository.yaml`)
 - Same as `apps.yaml`, but discovers apps from the dedicated manifests repository [vwongdev/apps](https://github.com/vwongdev/apps)
 - Generated Application names must not clash with apps in this repository's `apps/`
+- Uses the `apps-repository` project, which denies platform namespaces and allows `Namespace` as the only cluster-wide resource. When `core/` gains a namespace, deny it in the project too
 
 ### Individual Applications
 - `cnpg.yaml` - CloudNativePG operator (Helm chart)
