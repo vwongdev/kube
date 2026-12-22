@@ -5,4 +5,5 @@ resources:
   - ./root.yaml
   - ./secret.yaml
   - ./apps.yaml
+  - ./apps-repository-project.yaml
   - ./apps-repository.yaml

@@ -6,3 +6,4 @@ resources:
   - ./cloudflared.yaml
   - ./envoy-gateway.yaml
   - ./gateway.yaml
+  - ./pod-security-policy.yaml

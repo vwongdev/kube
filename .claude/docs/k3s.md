@@ -8,6 +8,7 @@ k3s runs on a self-hosted Linux machine on the tailnet, published through a Clou
 providers/k3s/
 ├── Makefile                    # Cluster and node lifecycle
 ├── k3s.yaml                    # Committed k3s server configuration
+├── pod-security.yaml           # Default pod security, read by the API server
 ├── k3s-block-pod-ssh.service   # Drops pod traffic to tailnet SSH on each node
 ├── main.tf                     # Cloudflare tunnel, its ingress, the wildcard DNS record and Access
 ├── variables.tf / outputs.tf   # Inputs (account ID, domain, Google client, allowed emails), the sensitive tunnel token and the Access issuer and audience tag
@@ -33,6 +34,8 @@ providers/k3s/
 ## Cluster Configuration
 
 - Embedded etcd (`cluster-init`), flannel on `tailscale0`; Traefik and the bundled Gateway API CRDs are disabled, as Envoy Gateway installs its own experimental-channel CRDs and k3s's admission policy would block them
+- `pod-security.yaml` enforces the `baseline` pod security standard on namespaces without their own label, except `kube-system`. `k3s-create` and `k3s-join` install it on servers, whose API server does not start without it
+- The admission policy in `core/providers/k3s/pod-security-policy.yaml` rejects namespaces labelled to enforce anything looser than `baseline`
 - `k3s-create` adds `node-ip` (the machine's tailnet IP) and `tls-san` (`api_server` from `providers/config.yaml`)
 - Server and agent join tokens are generated once into the gitignored `providers/k3s/tokens/`
 
@@ -67,7 +70,7 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 3. Writes the tunnel token Secret, installs ArgoCD and applies `argocd/overlays/k3s-prod`
 4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist, adding a `cloudflare-access` key with `ISSUER_URL` and `AUDIENCE` from the Terraform outputs, which replaces any key of that name in the stored file
 
-k3s version or configuration changes need `k3s-create` again; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
+k3s version or configuration changes need `k3s-create` again, then `sudo systemctl restart k3s` if only the configuration changed; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
 
 ## Images
 

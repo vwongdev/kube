@@ -40,6 +40,11 @@ tailscale status --json | jq -e --arg node "$NODE" --arg tags "$TAGS" \
         echo "printf %s $(cat "providers/k3s/tokens/$token") >/etc/rancher/k3s/$token-token"
         echo "chmod 600 /etc/rancher/k3s/$token-token"
     done
+    if [ "$ROLE" = server ]; then
+        echo "cat >/etc/rancher/k3s/pod-security.yaml <<'EOF'"
+        cat providers/k3s/pod-security.yaml
+        echo 'EOF'
+    fi
     echo "cat >/etc/rancher/k3s/config.yaml <<'EOF'"
     echo "server: https://$API_SERVER:6443"
     echo "node-name: $NODE"

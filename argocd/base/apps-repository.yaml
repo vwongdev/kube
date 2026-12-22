@@ -8,7 +8,7 @@ spec:
     metadata:
       name: '{{path[1]}}'
     spec:
-      project: default
+      project: apps-repository
       source:
         repoURL: https://github.com/vwongdev/apps.git
         targetRevision: HEAD
