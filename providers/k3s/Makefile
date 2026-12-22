@@ -13,6 +13,7 @@ k3s-create: $(TOKENS)/server $(TOKENS)/agent
 		|| { echo "ERROR: Tag this machine first: sudo tailscale up --ssh --advertise-tags=tag:k3s,tag:k3s-server" >&2; exit 1; }
 	@sudo install -D -m 600 $(TOKENS)/server /etc/rancher/k3s/server-token
 	@sudo install -D -m 600 $(TOKENS)/agent /etc/rancher/k3s/agent-token
+	@sudo install -m 644 $(DIR)pod-security.yaml /etc/rancher/k3s/
 	@{ cat $(DIR)k3s.yaml; \
 		echo "node-ip: $$(tailscale ip -4)"; \
 		echo "tls-san: [$(call config,api_server)]"; \

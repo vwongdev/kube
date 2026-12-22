@@ -6,3 +6,5 @@ disable:
 flannel-iface: tailscale0
 token-file: /etc/rancher/k3s/server-token
 agent-token-file: /etc/rancher/k3s/agent-token
+kube-apiserver-arg:
+  - admission-control-config-file=/etc/rancher/k3s/pod-security.yaml

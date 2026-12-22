@@ -1,0 +1,15 @@
+# Pod security for namespaces without their own pod-security.kubernetes.io labels. kube-system is exempt because the
+# local path provisioner's helper pods mount host paths
+apiVersion: apiserver.config.k8s.io/v1
+kind: AdmissionConfiguration
+plugins:
+  - name: PodSecurity
+    configuration:
+      apiVersion: pod-security.admission.config.k8s.io/v1
+      kind: PodSecurityConfiguration
+      defaults:
+        enforce: baseline
+        enforce-version: latest
+      exemptions:
+        namespaces:
+          - kube-system
