@@ -1,0 +1,25 @@
+# Namespaces enforce baseline pod security by default (providers/k3s/pod-security.yaml), but their own label overrides
+# it, so this stops a label from loosening it
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: namespace-pod-security
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+  validations:
+    - expression: >-
+        object.metadata.?labels[?'pod-security.kubernetes.io/enforce'].orValue('baseline') in ['baseline', 'restricted']
+      message: Namespaces must enforce baseline or restricted pod security
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: namespace-pod-security
+spec:
+  policyName: namespace-pod-security
+  validationActions: [Deny]

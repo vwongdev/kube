@@ -35,6 +35,7 @@ providers/k3s/
 
 - Embedded etcd (`cluster-init`), flannel on `tailscale0`; Traefik and the bundled Gateway API CRDs are disabled, as Envoy Gateway installs its own experimental-channel CRDs and k3s's admission policy would block them
 - `pod-security.yaml` enforces the `baseline` pod security standard on namespaces without their own label, except `kube-system`. `k3s-create` and `k3s-join` install it on servers, whose API server does not start without it
+- The admission policy in `core/providers/k3s/pod-security-policy.yaml` rejects namespaces labelled to enforce anything looser than `baseline`
 - `k3s-create` adds `node-ip` (the machine's tailnet IP) and `tls-san` (`api_server` from `providers/config.yaml`)
 - Server and agent join tokens are generated once into the gitignored `providers/k3s/tokens/`
 
