@@ -88,6 +88,7 @@ resource "cloudflare_zero_trust_access_application" "subdomains" {
   domain                    = "*.${var.domain}"
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.google.id]
   auto_redirect_to_identity = true
+  session_duration          = "720h"
   policies = [{
     name     = "Allowed emails"
     decision = "allow"
