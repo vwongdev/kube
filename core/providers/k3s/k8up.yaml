@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8up
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: k8up
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://k8up-io.github.io/k8up
+    chart: k8up
+    targetRevision: 4.10.1
+    helm:
+      valuesObject:
+        k8up:
+          # Every Schedule backs up to this repository unless it names its own
+          envVars:
+            - name: BACKUP_GLOBALS3ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: backup
+                  key: ENDPOINT
+            - name: BACKUP_GLOBALS3BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: backup
+                  key: BUCKET
+            - name: BACKUP_GLOBALACCESSKEYID
+              valueFrom:
+                secretKeyRef:
+                  name: backup
+                  key: ACCESS_KEY_ID
+            - name: BACKUP_GLOBALSECRETACCESSKEY
+              valueFrom:
+                secretKeyRef:
+                  name: backup
+                  key: SECRET_ACCESS_KEY
+            - name: BACKUP_GLOBALREPOPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backup
+                  key: RESTIC_PASSWORD
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: k8up
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup
+  namespace: k8up
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: secrets
+  dataFrom:
+    - extract:
+        key: backup
