@@ -43,7 +43,8 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 ## Bootstrap
 
 `providers/scripts/bootstrap.sh k3s.prod` runs once:
-- Signs in to Cloudflare through the browser with `cf` when `CLOUDFLARE_API_TOKEN` or `GOOGLE_CLIENT_ID` is missing, creates the account API token for the workflow if its secret is missing, and signs out on exit; the login can only create tokens within the scopes it requests, so a new permission group also needs its scope in `cloudflare_login`. To replace the token, delete its secret, re-run bootstrap and revoke the old one
+- Signs in to Cloudflare through the browser with `cf` when `CLOUDFLARE_API_TOKEN`, `GOOGLE_CLIENT_ID` or a backup secret is missing, creates the account API token for the workflow if its secret is missing, and signs out on exit; the login can only create tokens within the scopes it requests, so a new permission group also needs its scope in `cloudflare_login`. To replace the token, delete its secret, re-run bootstrap and revoke the old one
+- Creates the R2 bucket `backup_bucket`, an API token limited to its objects, and the restic password, which it prints once to save outside GitHub. They stay out of Terraform so `k3s-destroy` keeps the backups. When the bucket exists but `RESTIC_PASSWORD` is not set as a secret or environment variable, bootstrap exits, since a new password cannot open the existing backups
 - Before prompting for the Google OAuth client, reads the Zero Trust team domain, exits with a pointer to the dashboard when Zero Trust is not enabled, and prints the client's JavaScript origin and redirect URI; allowed emails must also be test users of the Google app while it is in testing
 - Prompts for any missing GitHub environment secrets, and for the Tailscale API access token, or reads each from the environment variable of the same name (`TS_API_KEY` for the token); if `K3S_SECRET_STORE` is missing and `secret-store.yaml` does not exist, copies the example there and uploads it, since no app reads from the store yet
 - Adds `tag:ci`, `tag:k3s` and `tag:k3s-server` to the tailnet policy file, with grants for CI and admins to reach the API (TCP 6443), for nodes to reach each other (TCP 6443, 10250, 2379–2380; UDP 8472), and Tailscale SSH (TCP 22) as root to `tag:k3s` from admins, who re-authenticate through `check`, and `tag:k3s-server` only, so a worker or its pods cannot reach a server as root; the JSON round trip drops the policy file's comments
@@ -66,7 +67,7 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 1. Applies Terraform (or destroys it with `destroy=true`, skipping the rest)
 2. Joins the tailnet as `tag:ci` with the Tailscale OAuth client and reaches the API at `api_server`
 3. Writes the tunnel token Secret, installs ArgoCD and applies `argocd/overlays/k3s-prod`
-4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist, adding a `cloudflare-access` key with `ISSUER_URL` and `AUDIENCE` from the Terraform outputs, which replaces any key of that name in the stored file
+4. Applies the secret store from `K3S_SECRET_STORE` once External Secrets Operator's CRDs exist, adding a `cloudflare-access` key with `ISSUER_URL` and `AUDIENCE` from the Terraform outputs, and a `backup` key with `ENDPOINT`, `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` and `RESTIC_PASSWORD`; these replace any keys of those names in the stored file
 
 k3s version or configuration changes need `k3s-create` again; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
 
@@ -84,6 +85,8 @@ GitHub environment secrets, set by bootstrap when missing unless noted; change o
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` - Google OAuth client for the Access login
 - `ACCESS_ALLOWED_EMAILS` - Comma-separated emails allowed through Access, kept out of the public repository
 - `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` - Tailscale OAuth client for `tag:ci`, created by bootstrap
+- `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY` - Keys for the backup bucket, created by bootstrap
+- `RESTIC_PASSWORD` - Encrypts the backups, created by bootstrap; never change it, since existing backups only open with it
 - `K3S_SECRET_STORE` - Contents of the gitignored `providers/k3s/secret-store.yaml`
 - `K3S_KUBECONFIG` - Cluster admin kubeconfig, pushed by `k3s-create`
 

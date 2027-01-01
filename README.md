@@ -112,10 +112,11 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
        account_id: "cloudflare-account-id"
        domain: example.com
        state_bucket: tf-state-bucket
+       backup_bucket: kube-backup
        k3s_version: v1.37.3+k3s1
        api_server: desktop.tailnet-name.ts.net
    ```
-2. Bootstrap, approving the Cloudflare login in the browser. Switch on the permission to create account API tokens, which is off by default. Only needed once; the workflow creates the Terraform state bucket on its first run:
+2. Bootstrap, approving the Cloudflare login in the browser and saving the backup password it prints in a password manager. Switch on the permission to create account API tokens, which is off by default. Only needed once; the workflow creates the Terraform state bucket on its first run:
    ```sh
    providers/scripts/bootstrap.sh k3s.prod
    ```
@@ -128,7 +129,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
    make -f providers/k3s/Makefile k3s-create
    ```
 
-Uninstall k3s and remove the Cloudflare resources with `make -f providers/k3s/Makefile k3s-destroy`.
+Uninstall k3s and remove the Cloudflare resources with `make -f providers/k3s/Makefile k3s-destroy`. The backup bucket is kept; to reuse its backups without the original GitHub secrets, export the saved password as `RESTIC_PASSWORD` before bootstrapping again.
 
 #### Adding Nodes
 1. On the node, adding `tag:k3s-server` to the tags for a control plane node:

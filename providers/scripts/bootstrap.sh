@@ -27,7 +27,7 @@ cloudflare_login() {
     CLOUDFLARE_ACCOUNT_ID=$(config account_id)
     trap '{ cf auth logout --profile kube-bootstrap; cf auth delete kube-bootstrap; } >/dev/null 2>&1 || true' EXIT
     cf auth create kube-bootstrap --scopes account:read account_api_tokens:create \
-        argotunnel.write workers-r2.write access.write access-acct.write dns.write zone.read >&2
+        argotunnel.write workers-r2.write workers-r2-bucket-item.write access.write access-acct.write dns.write zone.read >&2
 }
 
 cloudflare() {
@@ -42,7 +42,8 @@ gcp)
     set_missing variable GCP_ADMIN_EMAIL
     ;;
 k3s)
-    if ! has secret CLOUDFLARE_API_TOKEN || ! has secret GOOGLE_CLIENT_ID; then
+    if ! has secret CLOUDFLARE_API_TOKEN || ! has secret GOOGLE_CLIENT_ID ||
+        ! has secret RESTIC_PASSWORD || ! has secret R2_BACKUP_SECRET_ACCESS_KEY; then
         cloudflare_login
     fi
     # Account API token the workflow runs Terraform with
@@ -63,6 +64,35 @@ k3s)
             ]')
         TOKEN=$(cloudflare accounts tokens create --name "kube-k3s-$ENVIRONMENT" --policies "$POLICIES" | jq -er .value)
         printf '%s' "$TOKEN" | gh secret set CLOUDFLARE_API_TOKEN --env "$ENVIRONMENT"
+    fi
+    # Backups must outlive the cluster, so the bucket and password stay out of Terraform, which the destroy workflow empties
+    if ! has secret RESTIC_PASSWORD || ! has secret R2_BACKUP_SECRET_ACCESS_KEY; then
+        BACKUP_BUCKET=$(config backup_bucket)
+        BUCKET_EXISTS=$(cloudflare r2 buckets list --name-contains "$BACKUP_BUCKET" |
+            jq --arg name "$BACKUP_BUCKET" 'any(.buckets[]; .name == $name)')
+        if ! has secret RESTIC_PASSWORD && [ -z "${RESTIC_PASSWORD:-}" ]; then
+            if [ "$BUCKET_EXISTS" = true ]; then
+                echo "ERROR: $BACKUP_BUCKET exists, and its backups only open with their original password" >&2
+                echo "Export that password as RESTIC_PASSWORD, then re-run" >&2
+                exit 1
+            fi
+            RESTIC_PASSWORD=$(openssl rand -hex 32)
+            echo "Save this password in a password manager; backups cannot be restored without it: $RESTIC_PASSWORD" >&2
+        fi
+        set_missing secret RESTIC_PASSWORD
+        [ "$BUCKET_EXISTS" = true ] || cloudflare r2 buckets create --name "$BACKUP_BUCKET" >/dev/null
+        # R2 takes the token's ID as the access key ID and the SHA-256 of its value as the secret access key
+        if ! has secret R2_BACKUP_SECRET_ACCESS_KEY; then
+            POLICIES=$(jq -n --arg bucket "com.cloudflare.edge.r2.bucket.${CLOUDFLARE_ACCOUNT_ID}_default_$BACKUP_BUCKET" '[
+                {effect: "allow", resources: {($bucket): "*"}, permission_groups: [
+                    {id: "2efd5506f9c8494dacb1fa10a3e7d5b6"} # Workers R2 Storage Bucket Item Write
+                ]}
+            ]')
+            TOKEN=$(cloudflare accounts tokens create --name "$BACKUP_BUCKET" --policies "$POLICIES" | jq -ec '{id, value}')
+            jq -j .id <<<"$TOKEN" | gh secret set R2_BACKUP_ACCESS_KEY_ID --env "$ENVIRONMENT"
+            jq -j .value <<<"$TOKEN" | sha256sum | cut -d ' ' -f 1 |
+                gh secret set R2_BACKUP_SECRET_ACCESS_KEY --env "$ENVIRONMENT"
+        fi
     fi
     # The Google OAuth client is registered against the Zero Trust team domain, which only the dashboard can create,
     # so check it exists and print the client's URIs before prompting for it

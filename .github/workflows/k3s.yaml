@@ -77,17 +77,26 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
       # The secret store is kept out of the repository; it applies once ArgoCD has installed External Secrets Operator.
-      # It gains a cloudflare-access key with the issuer and audience apps verify the Access assertion against
+      # It gains a cloudflare-access key with the issuer and audience apps verify the Access assertion against, and a
+      # backup key with the R2 bucket, its credentials and the password backups are encrypted with
       - if: ${{ !inputs.destroy }}
         run: |
           source providers/scripts/config.sh k3s.${{ matrix.environment }}
           source providers/k3s/scripts/r2-env.sh
           ACCESS=$(terraform -chdir=providers/k3s output -json |
             jq -ce '{ISSUER_URL: .access_issuer.value, AUDIENCE: .access_audience.value}')
-          export ACCESS
+          BACKUP=$(jq -nce --arg bucket "$(config backup_bucket)" '{
+            ENDPOINT: env.AWS_ENDPOINT_URL_S3, BUCKET: $bucket, ACCESS_KEY_ID: env.BACKUP_ACCESS_KEY_ID,
+            SECRET_ACCESS_KEY: env.BACKUP_SECRET_ACCESS_KEY, RESTIC_PASSWORD: env.RESTIC_PASSWORD
+          }')
+          export ACCESS BACKUP
           timeout 600 bash -c 'until kubectl get crd clustersecretstores.external-secrets.io > /dev/null 2>&1; do sleep 10; done'
           printf '%s' "$SECRET_STORE" |
-            yq '.spec.provider.fake.data |= map(select(.key != "cloudflare-access")) + [{"key": "cloudflare-access", "value": strenv(ACCESS)}]' |
+            yq '.spec.provider.fake.data |= map(select(.key != "cloudflare-access" and .key != "backup")) + [
+              {"key": "cloudflare-access", "value": strenv(ACCESS)}, {"key": "backup", "value": strenv(BACKUP)}]' |
             kubectl apply -f -
         env:
           SECRET_STORE: ${{ secrets.K3S_SECRET_STORE }}
+          BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          RESTIC_PASSWORD: ${{ secrets.RESTIC_PASSWORD }}
