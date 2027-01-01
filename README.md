@@ -21,7 +21,7 @@ direnv allow
 
 Alternatively, install the packages listed in [`flake.nix`](flake.nix) manually.
 
-Bootstrap prompts for any missing values; export one under the same name to skip its prompt, such as `CLOUDFLARE_API_TOKEN`, `TS_API_KEY` or `GCP_ADMIN_EMAIL`.
+Bootstrap prompts for any missing values; export one under the same name to skip its prompt, such as `TS_API_KEY` or `GCP_ADMIN_EMAIL`.
 
 ArgoCD reads the manifests with the `GH_TOKEN` organisation secret, a personal access token with read access to all repositories in the `vwongdev` organisation.
 
@@ -101,7 +101,6 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
 - Linux machine on the tailnet with `sudo`
 - Domain on Cloudflare, with R2 enabled on the account
 - Zero Trust enabled on the account with a team name
-- Cloudflare user API token; [create one pre-filled](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22argotunnel%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_r2%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22access%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22access_acct%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=kube%20k3s), then limit zone resources to the domain
 - Google Cloud project with a consent screen of audience External, for the Access login's OAuth client; bootstrap prints what to create
 - Tailscale API access token, used once by the bootstrap
 
@@ -116,7 +115,7 @@ k3s runs on a Linux machine on the tailnet and is published through a Cloudflare
        k3s_version: v1.37.3+k3s1
        api_server: desktop.tailnet-name.ts.net
    ```
-2. Bootstrap. Only needed once; the workflow creates the Terraform state bucket on its first run:
+2. Bootstrap, approving the Cloudflare login in the browser. Switch on the permission to create account API tokens, which is off by default. Only needed once; the workflow creates the Terraform state bucket on its first run:
    ```sh
    providers/scripts/bootstrap.sh k3s.prod
    ```
@@ -146,10 +145,14 @@ Remove a node with `make -f providers/k3s/Makefile k3s-leave NODE=tailnet-name`.
 ## Updating Secrets
 Bootstrap only sets GitHub environment secrets and variables that are missing. Change one afterwards with:
 ```sh
-gh secret set CLOUDFLARE_API_TOKEN --env prod
+gh secret set ACCESS_ALLOWED_EMAILS --env prod
 ```
 Use `gh variable set` for variables such as `GCP_ADMIN_EMAIL`. After editing `providers/k3s/secret-store.yaml`, push it and apply it:
 ```sh
 gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml && gh workflow run k3s.yaml
+```
+Replace the Cloudflare token by deleting its secret, re-running bootstrap, then revoking the old token in the dashboard:
+```sh
+gh secret delete CLOUDFLARE_API_TOKEN --env prod && providers/scripts/bootstrap.sh k3s.prod
 ```
 Change the organisation token with `gh secret set GH_TOKEN --org vwongdev`.

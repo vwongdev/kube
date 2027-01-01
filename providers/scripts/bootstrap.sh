@@ -19,6 +19,21 @@ set_missing() {
     fi
 }
 
+# Signs in to Cloudflare through the browser with only the scopes the tokens it creates need, and signs out on exit.
+# Uses its own profile to leave any existing cf login alone
+cloudflare_login() {
+    unset CLOUDFLARE_API_TOKEN # cf prefers it over the login
+    export CLOUDFLARE_ACCOUNT_ID
+    CLOUDFLARE_ACCOUNT_ID=$(config account_id)
+    trap '{ cf auth logout --profile kube-bootstrap; cf auth delete kube-bootstrap; } >/dev/null 2>&1 || true' EXIT
+    cf auth create kube-bootstrap --scopes account:read account_api_tokens:create \
+        argotunnel.write workers-r2.write access.write access-acct.write dns.write zone.read >&2
+}
+
+cloudflare() {
+    cf "$@" --profile kube-bootstrap
+}
+
 # Prompts for the missing GitHub environment secrets and variables kept out of the repository first, so their prompts
 # come before the slower steps below
 case $PROVIDER in
@@ -27,19 +42,32 @@ gcp)
     set_missing variable GCP_ADMIN_EMAIL
     ;;
 k3s)
-    # User API token with Cloudflare Tunnel edit, Workers R2 Storage edit, Access edit, and DNS edit and zone read on the domain
     if ! has secret CLOUDFLARE_API_TOKEN || ! has secret GOOGLE_CLIENT_ID; then
-        [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || { read -rsp 'Cloudflare API token: ' CLOUDFLARE_API_TOKEN && echo; }
+        cloudflare_login
     fi
-    set_missing secret CLOUDFLARE_API_TOKEN
+    # Account API token the workflow runs Terraform with
+    if ! has secret CLOUDFLARE_API_TOKEN; then
+        ZONE_ID=$(cloudflare zones list --name "$(config domain)" | jq -er '.[0].id')
+        POLICIES=$(jq -n --arg account "com.cloudflare.api.account.$CLOUDFLARE_ACCOUNT_ID" \
+            --arg zone "com.cloudflare.api.account.zone.$ZONE_ID" '[
+                {effect: "allow", resources: {($account): "*"}, permission_groups: [
+                    {id: "c07321b023e944ff818fec44d8203567"}, # Cloudflare Tunnel Write
+                    {id: "bf7481a1826f439697cb59a20b22293e"}, # Workers R2 Storage Write
+                    {id: "1e13c5124ca64b72b1969a67e8829049"}, # Access: Apps and Policies Write
+                    {id: "bfe0d8686a584fa680f4c53b5eb0de6d"}  # Access: Organizations, Identity Providers, and Groups Write
+                ]},
+                {effect: "allow", resources: {($zone): "*"}, permission_groups: [
+                    {id: "4755a26eedb94da69e1066d98aa820be"}, # DNS Write
+                    {id: "c8fed203ed3043cba015a93ad1616f1f"}  # Zone Read
+                ]}
+            ]')
+        TOKEN=$(cloudflare accounts tokens create --name "kube-k3s-$ENVIRONMENT" --policies "$POLICIES" | jq -er .value)
+        printf '%s' "$TOKEN" | gh secret set CLOUDFLARE_API_TOKEN --env "$ENVIRONMENT"
+    fi
     # The Google OAuth client is registered against the Zero Trust team domain, which only the dashboard can create,
     # so check it exists and print the client's URIs before prompting for it
     if ! has secret GOOGLE_CLIENT_ID; then
-        ORGANIZATION=$(curl --silent --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$(config account_id)/access/organizations")
-        AUTH_DOMAIN=$(jq -r '.result.auth_domain // empty' <<<"$ORGANIZATION")
-        if [ -z "$AUTH_DOMAIN" ]; then
-            echo "ERROR: $(jq -r '[.errors[]?.message] | join("; ")' <<<"$ORGANIZATION")" >&2
+        if ! AUTH_DOMAIN=$(cloudflare zero-trust organization get | jq -er .auth_domain); then
             echo "Enable Zero Trust and choose a team name at https://one.dash.cloudflare.com, then re-run" >&2
             exit 1
         fi
