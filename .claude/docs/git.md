@@ -34,6 +34,9 @@ Scope indicates the area of the codebase affected. Multiple scopes can be used w
 - **k3s** - Self-hosted k3s cluster and its Cloudflare infrastructure
 - **argocd** - ArgoCD application or configuration changes
 - **cnpg** - CloudNativePG operator
+- **edns** - ExternalDNS controller
+- **eso** - External Secrets Operator
+- **k8up** - K8up backup operator
 - **global** - Repository-wide changes
 
 ## Examples
