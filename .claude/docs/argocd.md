@@ -52,6 +52,7 @@ argocd/
 - `load-balancer-controller.yaml` - AWS Load Balancer Controller (Helm chart)
 - `external-dns-controller.yaml` - External DNS Controller (Helm chart)
 - `gateway-api-crds.yaml` - Gateway API standard CRDs on AWS (`prune: false` so CRDs are never deleted)
+- `k8up.yaml` - K8up backup operator on k3s (Helm chart)
 - `envoy-gateway.yaml` - Envoy Gateway on k3d and k3s (Helm chart, also installs the Gateway API CRDs)
 
 ## Configuration

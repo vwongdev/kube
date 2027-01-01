@@ -71,6 +71,14 @@ State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLO
 
 k3s version or configuration changes need `k3s-create` again; secret store changes need `gh secret set K3S_SECRET_STORE --env prod <providers/k3s/secret-store.yaml`, then a workflow run.
 
+## Backups
+
+K8up backs up to the R2 bucket `backup_bucket` with restic, reading its repository settings and credentials from the `backup` secret store key:
+- An app opts in with a `Schedule` (`k8up.io/v1`) in its namespace, without a `backend`; it covers every volume claim in the namespace, which `local-path` keeps only on the node's disk
+- Databases are dumped through the `k8up.io/backupcommand` Pod annotation, as a copy of a running database's files may not restore
+- The repository is shared, with snapshots told apart by namespace as their host
+- Restore with a K8up `Restore`, or with `restic` from any machine using the bucket's keys and the restic password
+
 ## Images
 
 k3s has no registry credentials, so apps pull public images from GitHub Container Registry:
