@@ -22,6 +22,7 @@
               awscli2
               (google-cloud-sdk.withExtraComponents [ google-cloud-sdk.components.gke-gcloud-auth-plugin ])
               terraform
+              cf
               dnsutils # dig, used by the Google Cloud DNS module
               gh
               yq-go

@@ -38,12 +38,13 @@ providers/k3s/
 
 ## Terraform Backend
 
-State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLOUDFLARE_API_TOKEN`: the token's ID is the access key ID and the SHA-256 of its value is the secret. This needs a user API token, since it reads the ID from `/user/tokens/verify`. `terraform-init.sh` creates the bucket through the Cloudflare API when it does not exist, so the workflow's first run sets it up; this needs R2 enabled on the account.
+State lives in R2 through the S3 backend. `r2-env.sh` derives the keys from `CLOUDFLARE_API_TOKEN`: the token's ID is the access key ID and the SHA-256 of its value is the secret. This needs an account API token, since it reads the ID from the account's `/tokens/verify`. `terraform-init.sh` creates the bucket through the Cloudflare API when it does not exist, so the workflow's first run sets it up; this needs R2 enabled on the account.
 
 ## Bootstrap
 
 `providers/scripts/bootstrap.sh k3s.prod` runs once:
-- Before prompting for the Google OAuth client, reads the Zero Trust team domain with the Cloudflare token, exits with a pointer to the dashboard when Zero Trust is not enabled, and prints the client's JavaScript origin and redirect URI; allowed emails must also be test users of the Google app while it is in testing
+- Signs in to Cloudflare through the browser with `cf` when `CLOUDFLARE_API_TOKEN` or `GOOGLE_CLIENT_ID` is missing, creates the account API token for the workflow if its secret is missing, and signs out on exit; the login can only create tokens within the scopes it requests, so a new permission group also needs its scope in `cloudflare_login`. To replace the token, delete its secret, re-run bootstrap and revoke the old one
+- Before prompting for the Google OAuth client, reads the Zero Trust team domain, exits with a pointer to the dashboard when Zero Trust is not enabled, and prints the client's JavaScript origin and redirect URI; allowed emails must also be test users of the Google app while it is in testing
 - Prompts for any missing GitHub environment secrets, and for the Tailscale API access token, or reads each from the environment variable of the same name (`TS_API_KEY` for the token); if `K3S_SECRET_STORE` is missing and `secret-store.yaml` does not exist, copies the example there and uploads it, since no app reads from the store yet
 - Adds `tag:ci`, `tag:k3s` and `tag:k3s-server` to the tailnet policy file, with grants for CI and admins to reach the API (TCP 6443), for nodes to reach each other (TCP 6443, 10250, 2379–2380; UDP 8472), and Tailscale SSH (TCP 22) as root to `tag:k3s` from admins, who re-authenticate through `check`, and `tag:k3s-server` only, so a worker or its pods cannot reach a server as root; the JSON round trip drops the policy file's comments
 - Creates an OAuth client with the `auth_keys` scope for `tag:ci` and sets it as the `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` secrets, unless `TS_OAUTH_CLIENT_ID` exists; to replace the client, delete that secret, re-run bootstrap and revoke the old client
@@ -79,7 +80,7 @@ k3s has no registry credentials, so apps pull public images from GitHub Containe
 ## Secrets
 
 GitHub environment secrets, set by bootstrap when missing unless noted; change one with `gh secret set`:
-- `CLOUDFLARE_API_TOKEN` - Terraform provider and R2 backend
+- `CLOUDFLARE_API_TOKEN` - Account API token for the Terraform provider and R2 backend, created by bootstrap
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` - Google OAuth client for the Access login
 - `ACCESS_ALLOWED_EMAILS` - Comma-separated emails allowed through Access, kept out of the public repository
 - `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` - Tailscale OAuth client for `tag:ci`, created by bootstrap
